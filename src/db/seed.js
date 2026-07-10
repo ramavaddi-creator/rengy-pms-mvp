@@ -224,8 +224,13 @@ async function seed() {
     console.log(`Default login password for every seeded account: ${DEFAULT_PASSWORD}`);
   } finally {
     client.release();
-    await pool.end();
   }
 }
 
-seed().catch(err => { console.error(err); process.exit(1); });
+module.exports = seed;
+
+// Only run + exit the process when invoked directly (`node src/db/seed.js`),
+// not when imported by the server (e.g. the one-time /api/setup route).
+if (require.main === module) {
+  seed().then(() => pool.end()).catch(err => { console.error(err); process.exit(1); });
+}

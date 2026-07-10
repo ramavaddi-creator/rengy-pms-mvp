@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const authRoutes = require('./routes/auth');
 const employeeRoutes = require('./routes/employees');
 const pmsRoutes = require('./routes/pms');
+const setupRoutes = require('./routes/setup');
 
 const app = express();
 app.use(cors());
@@ -15,6 +16,7 @@ app.use(morgan('dev'));
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'rengy-pms-api' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
+app.use('/api/setup', setupRoutes);
 app.use('/api', pmsRoutes);
 
 app.use((err, req, res, next) => {

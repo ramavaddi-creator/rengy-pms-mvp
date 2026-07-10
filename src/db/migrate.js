@@ -20,7 +20,12 @@ async function migrate() {
     }
   }
   console.log('Migration complete.');
-  await pool.end();
 }
 
-migrate().catch(err => { console.error(err); process.exit(1); });
+module.exports = migrate;
+
+// Only run + exit the process when invoked directly (`node src/db/migrate.js`),
+// not when imported by the server (e.g. the one-time /api/setup route).
+if (require.main === module) {
+  migrate().then(() => pool.end()).catch(err => { console.error(err); process.exit(1); });
+}
