@@ -1,0 +1,212 @@
+const express = require('express');
+const pool = require('../db/pool');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const router = express.Router();
+
+const CYCLE_CURRENT = 'Q3 FY26';
+router.use(requireAuth);
+
+/* ---------------- departments ---------------- */
+router.get('/departments', async (req, res) => {
+  const r = await pool.query(`SELECT * FROM departments WHERE id<>'EXEC' ORDER BY name`);
+  res.json(r.rows);
+});
+
+/* ---------------- OKRs ---------------- */
+router.get('/okrs', async (req, res) => {
+  const org = (await pool.query(`SELECT * FROM org_okrs ORDER BY id`)).rows;
+  const dept = (await pool.query(`SELECT * FROM dept_okrs ORDER BY id`)).rows;
+  res.json({ org, dept });
+});
+router.post('/okrs/org', requireRole('admin'), async (req, res) => {
+  const { title, weight } = req.body;
+  const id = 'O' + Date.now();
+  await pool.query(`INSERT INTO org_okrs (id, title, weight, cycle) VALUES ($1,$2,$3,$4)`, [id, title, weight, CYCLE_CURRENT]);
+  res.json({ id, title, weight });
+});
+router.post('/okrs/dept', requireRole('manager', 'admin'), async (req, res) => {
+  const { orgOkrId, title, weight } = req.body;
+  const deptId = req.user.dept;
+  const id = 'D-' + deptId + '-' + Date.now();
+  await pool.query(`INSERT INTO dept_okrs (id, dept_id, org_okr_id, title, weight, cycle) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [id, deptId, orgOkrId, title, weight, CYCLE_CURRENT]);
+  res.json({ id, deptId, title, weight });
+});
+
+/* ---------------- KPIs ---------------- */
+router.get('/kpis', async (req, res) => {
+  const { employeeId } = req.query;
+  const u = req.user;
+  let targetId = employeeId || u.id;
+  // employees may only read their own KPIs unless they are manager/admin
+  if (employeeId && employeeId !== u.id && u.role === 'employee') return res.status(403).json({ error: 'Not authorized' });
+  const r = await pool.query(`SELECT * FROM kpis WHERE employee_id=$1 ORDER BY id`, [targetId]);
+  res.json(r.rows);
+});
+router.patch('/kpis/:id', async (req, res) => {
+  const { actual } = req.body;
+  const kpiRes = await pool.query(`SELECT * FROM kpis WHERE id=$1`, [req.params.id]);
+  const kpi = kpiRes.rows[0];
+  if (!kpi) return res.status(404).json({ error: 'Not found' });
+  const u = req.user;
+  const isOwner = kpi.employee_id === u.id;
+  const isManagerOfDept = u.role === 'manager' && u.dept === kpi.dept_id;
+  const isAdmin = u.dept === 'EXEC' || u.isHRAdmin;
+  if (!isOwner && !isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'Not authorized' });
+  await pool.query(`UPDATE kpis SET actual=$1 WHERE id=$2`, [actual, req.params.id]);
+  res.json({ ok: true });
+});
+
+/* ---------------- Ratings ---------------- */
+router.get('/ratings', async (req, res) => {
+  const { employeeId, cycle } = req.query;
+  const targetId = employeeId || req.user.id;
+  const r = await pool.query(`SELECT * FROM ratings WHERE employee_id=$1 AND ($2::text IS NULL OR cycle=$2)`, [targetId, cycle || null]);
+  res.json(r.rows);
+});
+router.post('/ratings/self', async (req, res) => {
+  const { cycle, selfScore, selfNotes, kpiAchievement } = req.body;
+  await pool.query(
+    `INSERT INTO ratings (employee_id, cycle, kpi_achievement, self_score, self_notes, status, submitted_self_at)
+     VALUES ($1,$2,$3,$4,$5,'awaiting-manager', now())
+     ON CONFLICT (employee_id, cycle) DO UPDATE SET self_score=$4, self_notes=$5, kpi_achievement=$3, status='awaiting-manager', submitted_self_at=now()`,
+    [req.user.id, cycle, kpiAchievement, selfScore, selfNotes]
+  );
+  res.json({ ok: true });
+});
+router.post('/ratings/manager/:employeeId', requireRole('manager', 'admin'), async (req, res) => {
+  const { cycle, managerScore, managerNotes } = req.body;
+  const existing = (await pool.query(`SELECT * FROM ratings WHERE employee_id=$1 AND cycle=$2`, [req.params.employeeId, cycle])).rows[0];
+  if (!existing) return res.status(404).json({ error: 'No self-assessment on file yet' });
+  const final = Math.round((Number(existing.self_score) * 0.4 + Number(managerScore) * 0.6) * 10) / 10;
+  await pool.query(
+    `UPDATE ratings SET manager_score=$1, manager_notes=$2, final_score=$3, status='completed', submitted_manager_at=now()
+     WHERE employee_id=$4 AND cycle=$5`,
+    [managerScore, managerNotes, final, req.params.employeeId, cycle]
+  );
+  res.json({ ok: true, finalScore: final });
+});
+router.post('/ratings/calibrate/:employeeId', requireRole('admin'), async (req, res) => {
+  const { cycle, calibratedScore } = req.body;
+  await pool.query(
+    `UPDATE ratings SET calibrated_score=$1, calibrated_by=$2 WHERE employee_id=$3 AND cycle=$4`,
+    [calibratedScore, req.user.name, req.params.employeeId, cycle]
+  );
+  res.json({ ok: true });
+});
+
+/* ---------------- Recognition ---------------- */
+router.get('/recognition', async (req, res) => {
+  const { employeeId } = req.query;
+  const r = await pool.query(
+    `SELECT id, employee_id AS "employeeId", type, title, message, issued_by AS "issuedBy", file_name AS "fileName", created_at AS "createdAt"
+     FROM recognition WHERE ($1::text IS NULL OR employee_id=$1) ORDER BY created_at DESC`,
+    [employeeId || null]
+  );
+  res.json(r.rows);
+});
+router.post('/recognition', async (req, res) => {
+  const { employeeId, type, title, message, fileName, fileData } = req.body;
+  const r = await pool.query(
+    `INSERT INTO recognition (employee_id, type, title, message, issued_by, file_name, file_data)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [employeeId, type, title, message || '', req.user.name, fileName || null, fileData || null]
+  );
+  res.json({ id: r.rows[0].id });
+});
+
+/* ---------------- Check-ins ---------------- */
+router.get('/checkins', async (req, res) => {
+  const employeeId = req.query.employeeId || req.user.id;
+  const r = await pool.query(`SELECT * FROM checkins WHERE employee_id=$1 ORDER BY created_at DESC`, [employeeId]);
+  res.json(r.rows);
+});
+router.post('/checkins', async (req, res) => {
+  const { month, text, kpiId } = req.body;
+  await pool.query(`INSERT INTO checkins (employee_id, kpi_id, month, text) VALUES ($1,$2,$3,$4)`, [req.user.id, kpiId || null, month, text]);
+  res.json({ ok: true });
+});
+
+/* ---------------- Growth plans ---------------- */
+router.get('/growth-plans/:employeeId', async (req, res) => {
+  const r = await pool.query(`SELECT * FROM growth_plans WHERE employee_id=$1`, [req.params.employeeId]);
+  res.json(r.rows[0] || { employee_id: req.params.employeeId, goals: '', skills: '', mentor_notes: '' });
+});
+router.put('/growth-plans/:employeeId', async (req, res) => {
+  const { goals, skills } = req.body;
+  await pool.query(
+    `INSERT INTO growth_plans (employee_id, goals, skills, updated_at) VALUES ($1,$2,$3, now())
+     ON CONFLICT (employee_id) DO UPDATE SET goals=$2, skills=$3, updated_at=now()`,
+    [req.params.employeeId, goals, skills]
+  );
+  res.json({ ok: true });
+});
+router.put('/growth-plans/:employeeId/mentor-notes', requireRole('manager', 'admin'), async (req, res) => {
+  const { mentorNotes } = req.body;
+  await pool.query(
+    `INSERT INTO growth_plans (employee_id, mentor_notes, updated_at) VALUES ($1,$2, now())
+     ON CONFLICT (employee_id) DO UPDATE SET mentor_notes=$2, updated_at=now()`,
+    [req.params.employeeId, mentorNotes]
+  );
+  res.json({ ok: true });
+});
+
+/* ---------------- 1:1 notes ---------------- */
+router.get('/one-on-ones/:employeeId', requireRole('manager', 'admin'), async (req, res) => {
+  const r = await pool.query(`SELECT * FROM one_on_ones WHERE employee_id=$1 ORDER BY created_at DESC`, [req.params.employeeId]);
+  res.json(r.rows);
+});
+router.post('/one-on-ones', requireRole('manager', 'admin'), async (req, res) => {
+  const { employeeId, note } = req.body;
+  await pool.query(`INSERT INTO one_on_ones (manager_id, employee_id, note) VALUES ($1,$2,$3)`, [req.user.id, employeeId, note]);
+  res.json({ ok: true });
+});
+
+/* ---------------- Cycles ---------------- */
+router.get('/cycles', async (req, res) => {
+  const r = await pool.query(`SELECT * FROM cycles ORDER BY start_date`);
+  res.json(r.rows);
+});
+router.post('/cycles', requireRole('admin'), async (req, res) => {
+  const { name, start, end } = req.body;
+  const id = 'C' + Date.now();
+  await pool.query(`INSERT INTO cycles (id, name, status, start_date, end_date) VALUES ($1,$2,'planned',$3,$4)`, [id, name, start || null, end || null]);
+  res.json({ id, name });
+});
+
+/* ---------------- Reports (CSV export) ---------------- */
+router.get('/reports/employees.csv', requireRole('admin'), async (req, res) => {
+  const rows = (await pool.query(`SELECT code, name, dept_id, designation, role, email, phone, location, to_char(join_date,'YYYY-MM-DD') AS join_date, employment_type FROM employees ORDER BY dept_id, name`)).rows;
+  sendCsv(res, 'employee-directory.csv',
+    ['Code', 'Name', 'Department', 'Designation', 'Role', 'Email', 'Phone', 'Location', 'Join Date', 'Employment Type'],
+    rows.map(r => [r.code, r.name, r.dept_id, r.designation, r.role, r.email, r.phone, r.location, r.join_date, r.employment_type]));
+});
+router.get('/reports/ratings.csv', requireRole('admin'), async (req, res) => {
+  const cycle = req.query.cycle || 'Q2 FY26';
+  const rows = (await pool.query(
+    `SELECT e.name, e.dept_id, r.cycle, r.self_score, r.manager_score, r.final_score
+     FROM ratings r JOIN employees e ON e.id=r.employee_id WHERE r.cycle=$1 ORDER BY e.dept_id, e.name`, [cycle]
+  )).rows;
+  sendCsv(res, `ratings-${cycle.replace(/\s+/g, '-')}.csv`,
+    ['Employee', 'Department', 'Cycle', 'Self Score', 'Manager Score', 'Final Score'],
+    rows.map(r => [r.name, r.dept_id, r.cycle, r.self_score, r.manager_score, r.final_score]));
+});
+router.get('/reports/recognition.csv', requireRole('admin'), async (req, res) => {
+  const rows = (await pool.query(
+    `SELECT r.type, r.title, e.name, r.issued_by, r.created_at, r.message
+     FROM recognition r JOIN employees e ON e.id=r.employee_id ORDER BY r.created_at DESC`
+  )).rows;
+  sendCsv(res, 'recognition-log.csv',
+    ['Type', 'Title', 'Employee', 'Issued By', 'Date', 'Message'],
+    rows.map(r => [r.type, r.title, r.name, r.issued_by, r.created_at, r.message]));
+});
+
+function sendCsv(res, filename, header, dataRows) {
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = [header, ...dataRows].map(r => r.map(esc).join(',')).join('\n');
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(csv);
+}
+
+module.exports = router;
