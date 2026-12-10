@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rengy Performance OS • Admin Console</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;color:#192939;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0}.top{background:#102f43;color:white;padding:18px 4vw;display:flex;justify-content:space-between;gap:20px;align-items:center}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.4px}.sub{font-size:12px;color:#b9d0db}
+main{max-width:1300px;margin:20px auto;padding:0 20px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 5px 25px #20314210;margin:0 0 18px}
+h1{margin:0 0 8px;font-size:25px}h2{font-size:18px;margin:2px 0 14px}h3{font-size:15px;margin:12px 0 8px}
+p{color:#506477;line-height:1.5}small{color:#657b8b}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}button{background:#087b81;color:white;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:650}
+button.secondary{background:#e6edf3;color:#173648}button.warn{background:#953e2b}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;margin:8px 0 4px;color:#344b5c;font-size:13px;font-weight:700}
+input,textarea,select{font:inherit;width:100%;border:1px solid #ccdae3;border-radius:8px;padding:10px;background:white;color:#263746}
+textarea{min-height:90px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.metric{border:1px solid #dbe6ed;padding:18px;border-radius:12px}.metric strong{font-size:27px;display:block;color:#096a71}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e6edf3;word-break:break-word}th{color:#466075;background:#f7fafc}
+.scroll{overflow-x:auto}.pill{padding:4px 8px;background:#e5f6f1;border-radius:10px;color:#047362;display:inline-block}
+.notice{background:#e9f4fb;padding:13px;border-left:4px solid #2783ac;border-radius:6px;color:#234e66}
+.errors{background:#fff1ee;padding:13px;border-left:4px solid #c85636;color:#752b17;border-radius:7px}
+.hidden{display:none!important}.right{display:flex;gap:8px;align-items:center}.muted{color:#778c9d}
+#messages{position:sticky;top:0;z-index:20}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:0 0 auto}
+@media(max-width:640px){.top{align-items:flex-start}.card{padding:15px}.grid{grid-template-columns:1fr}}
+</style></head>
+<body><header class="top"><div><div class="brand">RENGY <span style="color:#66ddc6">PERFORMANCE OS</span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<main><div id="messages"></div>
+<section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Admin sign-in</h1><p>Sign in with an existing authorized Rengy account. Production demo passwords are disabled.</p>
+<label>Work email</label><input id="email" type="email" autocomplete="username">
+<label>Password</label><input id="password" type="password" autocomplete="current-password"><br><br><button id="loginBtn">Sign in</button>
+<p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
+<div id="workspace" class="hidden">
+<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="intel">Performance Intelligence</button></nav>
+<section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
+<section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
+<div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".xlsx,.xls,.csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
+<label>Or paste CSV/TSV rows (optional)</label><textarea id="pastedRows" placeholder="Emp No,Staff Name,Division,Mobile&#10;101,Asha,Operations,9876543210"></textarea>
+<div class="row"><button id="previewBtn">Analyze & stage</button><button id="recheckBtn" class="secondary hidden">Recheck edited mapping</button></div>
+<div id="importStatus" style="margin-top:14px"></div><div id="mapForm" class="grid"></div><div id="correctionForm"></div>
+<div id="importSample" class="scroll"></div><button id="commitBtn" class="hidden" style="margin-top:12px">Approve and import</button></div></section>
+<section id="training" class="tab hidden">
+<div class="card"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
+<div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
+<div class="grid"><div class="card"><h2>Create course</h2>
+<label>Title</label><input id="courseTitle" placeholder="Workplace Safety">
+<label>Category</label><input id="courseCategory" placeholder="Manufacturing">
+<label>Description</label><textarea id="courseDescription"></textarea>
+<label>Modality</label><select id="courseModality"><option>self-paced</option><option>classroom</option><option>virtual</option><option>blended</option></select>
+<label>Duration (minutes)</label><input id="courseDuration" type="number" value="45"><br><br><button id="createCourse">Create draft</button></div>
+<div class="card"><h2>Add course lesson</h2><label>Course</label><select class="courseSelect" id="lessonCourse"></select>
+<label>Lesson title</label><input id="lessonTitle"><label>Lesson content</label><textarea id="lessonContent"></textarea>
+<label>Resource URL (optional, HTTP/S)</label><input id="lessonUrl" type="url"><br><br><button id="addLesson">Add lesson</button></div>
+<div class="card"><h2>Assign employee training</h2><label>Published course</label><select class="courseSelect" id="assignCourse"></select>
+<label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
+<div class="card"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
+<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div></section>
+<section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
+<h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
+<div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
+<p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
+<h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
+</div></main>
+<script>
+(function(){
+let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false;
+const $=id=>document.getElementById(id);
+function status(msg,bad){$('messages').textContent=msg;$('messages').className=bad?'errors':'notice';if(msg)setTimeout(()=>{if($('messages').textContent===msg)$('messages').textContent='';},9000);}
+async function api(path,opts){
+ opts=opts||{};const headers={'content-type':'application/json'};
+ if(token)headers.authorization='Bearer '+token;
+ const r=await fetch('/api'+path,{method:opts.method||'GET',headers,body:opts.data?JSON.stringify(opts.data):undefined});
+ const json=await r.json().catch(()=>({error:'Invalid server response'}));
+ if(!r.ok)throw Error(json.error||'Request failed ('+r.status+')');
+ return json;
+}
+function renderTable(host,heads,rows){
+ const node=$(host);node.replaceChildren();const t=document.createElement('table'),thead=document.createElement('tr');
+ for(const h of heads){const th=document.createElement('th');th.textContent=h;thead.appendChild(th);}
+ t.appendChild(thead);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
+}
+function metric(host,label,value){const box=document.createElement('div');box.className='metric';const n=document.createElement('strong');n.textContent=value;const txt=document.createElement('small');txt.textContent=label;box.append(n,txt);$(host).appendChild(box);}
+function option(sel,value,label){const el=document.createElement('option');el.value=value;el.textContent=label;$(sel).appendChild(el);}
+function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
+async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
+function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));}
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='intel')execute(loadIntel);});
+$('loginBtn').onclick=()=>execute(async()=>{
+ const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
+ token=r.token;$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
+ employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);await loadOverview();status('Signed in');
+});
+$('logout').onclick=()=>{token='';window.location.reload();};
+async function loadOverview(){
+ const r=await api('/intelligence/overview');$('overviewMetrics').replaceChildren();
+ metric('overviewMetrics','Active employees',r.employees.active);metric('overviewMetrics','Training assigned',r.training.assigned);
+ metric('overviewMetrics','Training completed',r.training.completed);metric('overviewMetrics','Training overdue',r.training.overdue);
+ renderTable('departmentTable',['Department','Active employees'],r.departments.map(d=>[d.department,d.employees]));
+}
+async function importPayload(){
+ const file=$('employeeFile').files[0],pasted=$('pastedRows').value;
+ if(file){const base64=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result).split(',')[1]);fr.onerror=reject;fr.readAsDataURL(file);});
+ return {contentBase64:base64,fileName:file.name,sourceName:$('sourceName').value||file.name};}
+ if(pasted.trim())return {inputText:pasted,sourceName:$('sourceName').value||'Pasted table'};
+ throw Error('Select a file or paste a table');
+}
+const fields=['code','name','email','phone','department','managerEmail','managerName','role','isHRAdmin','designation','location','joinDate','employmentType','status'];
+function currentMapping(){const m={};for(const f of fields){const s=$('map_'+f);if(s&&s.value)m[f]=s.value;}return m;}
+async function previewImport(reuse){
+ sourcePayload=reuse?sourcePayload:await importPayload();const data={...sourcePayload};
+ if(reuse)data.mapping=currentMapping();
+ const r=await api('/import/preview',{method:'POST',data});
+ preview=r;currentBatch=r.batchId;
+ $('importStatus').textContent='Rows: '+r.rows+' | Ready: '+r.ready+' | Issues: '+r.errors.length+' | Mapping: '+r.source;
+ $('mapForm').replaceChildren();for(const field of fields){
+  const box=document.createElement('div'),label=document.createElement('label'),sel=document.createElement('select');
+  label.textContent=field;sel.id='map_'+field;
+  const none=document.createElement('option');none.value='';none.textContent='Not mapped';sel.appendChild(none);
+  for(const h of r.headers){const opt=document.createElement('option');opt.value=h;opt.textContent=h;sel.appendChild(opt);}
+  sel.value=r.mapping[field]||'';box.append(label,sel);$('mapForm').appendChild(box);
+ }
+ const correction=$('correctionForm');correction.replaceChildren();
+ if(r.errors.length){const head=document.createElement('h3');head.textContent='Resolve all missing/ambiguous fields in one pass';correction.appendChild(head);}
+ for(const issue of r.errors){
+  const line=document.createElement('div');line.className='grid';
+  const label=document.createElement('label');label.textContent='Row '+issue.row+' • '+issue.field+': '+issue.message;
+  const input=document.createElement('input');input.dataset.row=String(issue.row-1);input.dataset.field=issue.field;input.placeholder='Enter corrected value';line.append(label,input);correction.appendChild(line);
+ }
+ if(r.warnings.length){const summary=document.createElement('p');summary.textContent=r.warnings.length+' non-blocking warnings (sample): '+r.warnings.slice(0,5).map(x=>'Row '+x.row+' '+x.message).join('; ');correction.appendChild(summary);}
+ renderTable('importSample',['Name','Code','Email','Department','Manager'],r.sample.map(s=>[s.name,s.code,s.email,s.department,s.managerName||s.managerEmail]));
+ $('commitBtn').classList.remove('hidden');$('recheckBtn').classList.remove('hidden');
+}
+$('previewBtn').onclick=()=>execute(()=>previewImport(false));
+$('recheckBtn').onclick=()=>execute(()=>previewImport(true));
+$('commitBtn').onclick=()=>execute(async()=>{
+ if(!currentBatch)throw Error('Preview the data first');
+ const mapping=currentMapping(),corrections=[];
+ for(const input of $('correctionForm').querySelectorAll('input[data-row]')){
+  if(!input.value.trim())continue;
+  const f=input.dataset.field,header=mapping[f];
+  if(!header)throw Error('Map '+f+' to an existing source column before correcting');
+  corrections.push({index:Number(input.dataset.row),values:{[header]:input.value.trim()}});
+ }
+ if(!window.confirm('Apply approved employee changes to the database? This action updates existing employee records.'))return;
+ const r=await api('/import/'+currentBatch+'/commit',{method:'POST',data:{mapping,corrections}});
+ $('importStatus').textContent='Import completed • Created '+r.created+' • Updated '+r.updated+' • Unresolved managers '+r.unresolvedManagers.length;
+ $('commitBtn').classList.add('hidden');status('Employee import committed and audited');
+});
+async function loadTraining(){
+ courses=await api('/training/courses');renderTable('courseTable',['Course','Category','Delivery','Status','Action'],courses.map(c=>{
+  const btn=document.createElement('button');btn.textContent=c.status==='draft'?'Publish':'View';
+  btn.className='secondary';btn.onclick=()=>execute(async()=>{
+   if(c.status==='draft'){await api('/training/courses/'+c.id,{method:'PATCH',data:{status:'published'}});await loadTraining();}
+   else{const full=await api('/training/courses/'+c.id);status(full.title+' • '+full.modules.length+' lessons');}
+  });return [c.title,c.category,c.modality,c.status,btn];
+ }));
+ const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
+ allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
+ await loadAnalytics();
+}
+$('refreshTraining').onclick=()=>execute(loadTraining);
+$('templatesBtn').onclick=()=>execute(async()=>{
+ if(!window.confirm('Create five starter courses as drafts for review?'))return;
+ const templates=await api('/training/demo-templates');
+ for(const c of templates)await api('/training/courses',{method:'POST',data:c});
+ await loadTraining();status('Starter drafts created. Review and publish as appropriate.');
+});
+$('createCourse').onclick=()=>execute(async()=>{
+ await api('/training/courses',{method:'POST',data:{title:$('courseTitle').value,description:$('courseDescription').value,category:$('courseCategory').value,modality:$('courseModality').value,durationMinutes:Number($('courseDuration').value)}});
+ await loadTraining();status('Draft created');
+});
+$('addLesson').onclick=()=>execute(async()=>{
+ const id=$('lessonCourse').value;if(!id)throw Error('Create a course first');
+ await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value}});
+ status('Lesson added');
+});
+$('assignBtn').onclick=()=>execute(async()=>{
+ await api('/training/assignments',{method:'POST',data:{employeeId:$('assignEmployee').value,courseId:$('assignCourse').value,dueDate:$('assignDue').value}});
+ await loadAnalytics();status('Training assigned');
+});
+async function loadAnalytics(){const a=await api('/training/analytics');$('trainingMetrics').replaceChildren();for(const k of ['total','completed','overdue','pending_verification'])metric('trainingMetrics',k.replace(/_/g,' '),a[k]);}
+$('reloadAnalytics').onclick=()=>execute(loadAnalytics);
+async function loadIntel(){await loadAuto();await listActions();}
+$('briefBtn').onclick=()=>execute(async()=>{
+ const id=$('briefEmployee').value;if(!id)throw Error('Select employee');
+ const r=await api('/intelligence/manager-brief/'+encodeURIComponent(id));
+ $('briefResult').replaceChildren();
+ const title=document.createElement('h3');title.textContent=r.employee.name+' • '+r.metrics.length+' KPIs • '+r.training.length+' assignments • '+r.risks.length+' risk flags';$('briefResult').appendChild(title);
+ for(const finding of r.risks){const p=document.createElement('p');p.textContent=JSON.stringify(finding);$('briefResult').appendChild(p);}
+ if(!r.risks.length){const p=document.createElement('p');p.textContent='No thresholds breached in the reviewed evidence.';$('briefResult').appendChild(p);}
+});
+async function loadAuto(){const settings=await api('/intelligence/settings');autoEnabled=settings.enabled;$('autoState').textContent=autoEnabled?'Recommendations enabled':'Paused';$('toggleAuto').textContent=autoEnabled?'Recommendations enabled':'Enable recommendations';}
+$('toggleAuto').onclick=()=>execute(async()=>{await api('/intelligence/settings',{method:'PUT',data:{enabled:true,maxActionsPerRun:50}});await loadAuto();status('Recommendations enabled; no automatic notifications or HR actions');});
+$('stopAuto').onclick=()=>execute(async()=>{await api('/intelligence/settings',{method:'PUT',data:{enabled:false,maxActionsPerRun:50}});await loadAuto();status('Automation paused');});
+$('scanBtn').onclick=()=>execute(async()=>{const r=await api('/intelligence/scan',{method:'POST',data:{}});await listActions();status('Found '+r.found+' potential follow-ups; '+r.inserted+' new proposals');});
+async function listActions(){const a=await api('/intelligence/actions');renderTable('autoActions',['Type','Employee','Evidence','Review'],a.map(x=>{
+ const btn=document.createElement('button');btn.className='secondary';btn.textContent='Approve proposal';btn.onclick=()=>execute(async()=>{await api('/intelligence/actions/'+x.id+'/review',{method:'POST',data:{decision:'approved'}});await listActions();status('Proposal marked approved; no external action taken');});
+ return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
+}));}
+})();
+</script></body></html>
