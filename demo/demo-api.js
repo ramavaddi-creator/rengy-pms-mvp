@@ -113,9 +113,9 @@ window.fetch=(original=>async(url,opts={})=>{
  if(path==='/training/assignments'&&method==='POST'){const a={id:id('A'),course_id:p.courseId,employee_id:p.employeeId,assigned_by:'E0',due_date:p.dueDate,status:'assigned',progress:0};data.assignments.push(a);return json(a,201);}
  const verify=path.match(/^\/training\/assignments\/([^/]+)\/verify$/);
  if(verify&&method==='POST'){const a=data.assignments.find(x=>x.id===verify[1]);if(!a)return fail('Not found',404);if(a.status!=='submitted')return fail('Employee must submit first',409);a.status='completed';return json({ok:true,status:'completed'});}
- if(path.startsWith('/kpis?')){const eid=new URL(uri,location.href).searchParams.get('employeeId')||'E0';return json(data.kpis.filter(k=>k.employee_id===eid));}
+ if(path==='/kpis'){const eid=new URL(uri,location.href).searchParams.get('employeeId')||'E0';return json(data.kpis.filter(k=>k.employee_id===eid));}
  if(path==='/cycles')return json(data.cycles);
- if(path.startsWith('/ratings?')){const eid=new URL(uri,location.href).searchParams.get('employeeId');return json(data.ratings.filter(x=>x.employee_id===eid));}
+ if(path==='/ratings'){const eid=new URL(uri,location.href).searchParams.get('employeeId');return json(data.ratings.filter(x=>x.employee_id===eid));}
  if(path.startsWith('/growth-plans/')){const id=path.split('/')[2];if(method==='GET')return json(data.growth[id]||{goals:'',skills:''});if(method==='PUT'){data.growth[id]=p;return json({ok:true});}}
  if(path==='/checkins'&&method==='POST'){data.checkins.push(p);return json({ok:true});}
  if(path==='/ratings/self'&&method==='POST'){data.ratings.push({...p,employee_id:'E0',status:'awaiting-manager'});return json({ok:true});}

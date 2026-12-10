@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rengy Performance OS — Public Interactive Demo</title><meta name="robots" content="noindex,nofollow">
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;color:#192939;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0}.top{background:#102f43;color:white;padding:18px 4vw;display:flex;justify-content:space-between;gap:20px;align-items:center}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.4px}.sub{font-size:12px;color:#b9d0db}
+main{max-width:1300px;margin:20px auto;padding:0 20px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 5px 25px #20314210;margin:0 0 18px}
+h1{margin:0 0 8px;font-size:25px}h2{font-size:18px;margin:2px 0 14px}h3{font-size:15px;margin:12px 0 8px}
+p{color:#506477;line-height:1.5}small{color:#657b8b}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}button{background:#087b81;color:white;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:650}
+button.secondary{background:#e6edf3;color:#173648}button.warn{background:#953e2b}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;margin:8px 0 4px;color:#344b5c;font-size:13px;font-weight:700}
+input,textarea,select{font:inherit;width:100%;border:1px solid #ccdae3;border-radius:8px;padding:10px;background:white;color:#263746}
+textarea{min-height:90px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.metric{border:1px solid #dbe6ed;padding:18px;border-radius:12px}.metric strong{font-size:27px;display:block;color:#096a71}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e6edf3;word-break:break-word}th{color:#466075;background:#f7fafc}
+.scroll{overflow-x:auto}.pill{padding:4px 8px;background:#e5f6f1;border-radius:10px;color:#047362;display:inline-block}
+.notice{background:#e9f4fb;padding:13px;border-left:4px solid #2783ac;border-radius:6px;color:#234e66}
+.errors{background:#fff1ee;padding:13px;border-left:4px solid #c85636;color:#752b17;border-radius:7px}
+.hidden{display:none!important}.right{display:flex;gap:8px;align-items:center}.muted{color:#778c9d}
+#messages{position:sticky;top:0;z-index:20}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:0 0 auto}
+@media(max-width:640px){.top{align-items:flex-start}.card{padding:15px}.grid{grid-template-columns:1fr}}
+
+/* Rengy v1.2 design system — theme tokens, intentional hierarchy and mobile table cards */
+:root{
+ --primary:#087B81;--on-primary:#FFFFFF;--accent:#66C6AE;--bg:#F4F7FA;--surface:#FFFFFF;--text:#1C3043;
+ --muted:#61758A;--border:#DCE5EC;--shadow:0 7px 28px #18334810;
+ color-scheme:light;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+}
+body{background:var(--bg);min-width:300px;overflow-x:hidden}
+.top{position:relative;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);padding:17px max(20px,calc((100vw - 1260px)/2));min-height:82px}
+.brand{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.brand span{color:var(--primary)!important}.sub{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.3}
+#tenantName{font-weight:650;font-size:15px;letter-spacing:0;opacity:.9;color:var(--text)}
+#tenantName::before{content:" · ";color:#A6B5C1}
+#who{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
+main{max-width:1260px;margin:24px auto;padding:0 22px}
+.card{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:18px;padding:25px;margin-bottom:20px}
+h1{font-size:clamp(22px,2.2vw,30px);font-weight:740;letter-spacing:-.035em;line-height:1.22;margin:0 0 8px}
+h2{font-size:19px;letter-spacing:-.02em;color:var(--text)}
+h3{font-size:15px;color:var(--text)}
+p{color:var(--muted);font-size:14px;max-width:82ch}
+small{font-size:12px;color:var(--muted)}
+label{color:var(--text);font-size:13px;margin:13px 0 7px}
+button{background:var(--primary);color:var(--on-primary);min-height:44px;border-radius:10px;padding:10px 15px;transition:filter .15s,transform .15s}
+button:hover:not(:disabled){filter:brightness(.95)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.secondary{background:#EEF3F6;color:#244253;border:1px solid #DDE7ED}
+button.secondary:hover:not(:disabled){background:#E4EDF2}
+button.warn{background:#A33E35;color:#FFF}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.55}
+input,textarea,select{background:#FFFFFF;border:1px solid #C9D5DE;border-radius:10px;padding:11px 13px;color:#193042;max-width:100%;font-size:14px;min-height:44px}
+input::placeholder,textarea::placeholder{color:#7E8E9E}
+input:focus,textarea:focus,select:focus{border-color:var(--primary)}
+textarea{line-height:1.55;resize:vertical}
+nav{display:flex;flex-wrap:nowrap;gap:8px;overflow:auto;scrollbar-width:thin;padding:0 0 12px;position:sticky;top:0;z-index:7;background:var(--bg);margin-bottom:12px}
+nav button{white-space:nowrap;flex:none;background:#FFFFFF!important;color:#405669!important;border:1px solid var(--border)!important;min-height:44px;font-weight:600}
+nav button.active{color:var(--on-primary)!important;background:var(--primary)!important;border-color:var(--primary)!important}
+.grid{gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.metric{background:linear-gradient(160deg,#FFFFFF,#F8FAFB);border:1px solid var(--border);border-radius:14px;padding:19px}
+.metric strong{color:var(--primary);font-weight:750;font-size:30px;letter-spacing:-.04em}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--border);margin-top:12px}
+table{width:100%;min-width:480px;background:#FFFFFF;table-layout:auto}
+th{background:#F5F8FA;color:#50687A;font-size:12px;font-weight:700}
+td,th{padding:13px 12px;line-height:1.45;vertical-align:middle;text-align:left}
+td{color:#263B4A}
+tr:hover td{background:#FBFCFD}
+#messages:not(:empty){padding:13px 16px;margin-bottom:16px;box-shadow:0 5px 25px #152D3A11}
+#login{margin-top:clamp(30px,7vh,100px)!important}
+#login p{max-width:46ch}
+.theme-preview{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.theme-swatch{display:flex;align-items:center;gap:9px;background:#FAFBFC;border:1px solid var(--border);border-radius:12px;padding:10px;min-width:148px;font-size:13px;color:var(--text)}
+.swatch{height:32px;width:32px;border-radius:9px;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #C4D0D9}
+.review-status{padding:13px;border-radius:12px;background:#E9F7F3;color:#0C6757;font-size:13px}
+.row{gap:10px}.row button{min-width:fit-content}
+@media(max-width:760px){
+ .top{padding:12px 16px;gap:10px;min-height:72px}
+ .sub{font-size:10px;max-width:250px}
+ #tenantName{display:block;font-size:13px;margin-top:3px}#tenantName::before{content:""}
+ #who{max-width:105px;font-size:11px}
+ main{margin:14px auto;padding:0 12px}
+ nav{margin:0 -12px 10px;padding:0 12px 10px;top:0;overscroll-behavior-inline:contain}
+ nav button{font-size:13px;scroll-snap-align:start}
+ .card{padding:17px 15px;border-radius:14px;margin-bottom:13px}
+ h1{font-size:23px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metric{padding:14px}
+ .metric strong{font-size:24px}
+ .grid{grid-template-columns:1fr}
+ .right{gap:5px;align-items:flex-end;flex-direction:column}
+ .right button{min-height:36px;padding:6px 11px;font-size:12px}
+ input,select,textarea{font-size:16px}
+ .row{display:flex;align-items:stretch}
+ .scroll{overflow:visible;border:0}
+ table{display:block;min-width:0;width:100%}
+ thead{display:none}
+ tr{display:block;padding:10px 12px;margin:0 0 10px;background:#FFFFFF;border:1px solid var(--border);border-radius:12px;box-shadow:0 3px 12px #17334B0A}
+ td{display:flex;padding:8px 0;gap:10px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #EDF2F5;overflow-wrap:anywhere}
+ td:last-child{border-bottom:0}
+ td::before{content:attr(data-label);flex:0 0 38%;color:var(--muted);font-size:12px;font-weight:650;padding-top:3px}
+ td>button,td>.row{max-width:62%}
+ td .row{justify-content:flex-end;gap:6px}
+ td .row button{font-size:12px;padding:7px 8px;min-height:38px;white-space:normal}
+ .theme-swatch{min-width:calc(50% - 10px)}
+}
+@media(max-width:380px){.metric strong{font-size:21px}nav button{font-size:12px;padding:9px 10px}.brand{font-size:15px}}
+@media(prefers-reduced-motion:reduce){button{transition:none!important;transform:none!important}}
+</style></head>
+<body><header class="top"><div><div class="brand">RENGY <span>PERFORMANCE OS</span><span id="tenantName"></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<main>
+<div class="notice" role="status" style="margin-bottom:14px">
+<strong>Interactive demonstration · synthetic employee records.</strong> This page runs entirely in your browser and does not connect to a customer database. Do not upload real employee information. Company website auto-analysis works in the privately hosted application, not this public preview.
+</div><div id="messages"></div>
+<section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Explore Rengy PMS</h1><p>Explore the responsive performance, training and branding workspace using fictional employees. No signup is required.</p>
+<label>Work email</label><input id="email" type="email" value="demo@example.invalid" readonly autocomplete="off">
+<label>Password</label><input id="password" type="password" value="demo" readonly autocomplete="off"><br><br><button id="loginBtn">Enter interactive demo</button>
+<p><small>No account is created; all records are illustrative and reset on refresh.</small></p></section>
+<div id="workspace" class="hidden">
+<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="performance">Performance & KPIs</button><button class="secondary" data-tab="intel">Performance Intelligence</button><button class="secondary" data-tab="branding">Company Branding</button></nav>
+<section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
+<section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
+<div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
+<label>Or paste CSV/TSV rows (optional)</label><textarea id="pastedRows" placeholder="Emp No,Staff Name,Division,Mobile&#10;101,Asha,Operations,9876543210"></textarea>
+<div class="row"><button id="previewBtn">Analyze & stage</button><button id="recheckBtn" class="secondary hidden">Recheck edited mapping</button></div>
+<div id="importStatus" style="margin-top:14px"></div><div id="mapForm" class="grid"></div><div id="correctionForm"></div>
+<div id="importSample" class="scroll"></div><button id="commitBtn" class="hidden" style="margin-top:12px">Approve and import</button></div></section>
+<section id="training" class="tab hidden">
+<div class="card admin-only"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
+<div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
+<div class="grid admin-only"><div class="card"><h2>Create course</h2>
+<label>Title</label><input id="courseTitle" placeholder="Workplace Safety">
+<label>Category</label><input id="courseCategory" placeholder="Manufacturing">
+<label>Description</label><textarea id="courseDescription"></textarea>
+<label>Modality</label><select id="courseModality"><option>self-paced</option><option>classroom</option><option>virtual</option><option>blended</option></select>
+<label>Duration (minutes)</label><input id="courseDuration" type="number" value="45"><br><br><button id="createCourse">Create draft</button></div>
+<div class="card"><h2>Add course lesson</h2><label>Course</label><select class="courseSelect" id="lessonCourse"></select>
+<label>Lesson title</label><input id="lessonTitle"><label>Lesson content</label><textarea id="lessonContent"></textarea>
+<label>Resource URL (optional, HTTP/S)</label><input id="lessonUrl" type="url"><br><br><button id="addLesson">Add lesson</button></div>
+<div class="card"><h2>Assign employee training</h2><label>Published course</label><select class="courseSelect" id="assignCourse"></select>
+<label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
+<div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
+<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div>
+<div class="card admin-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
+<div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
+</section>
+<section id="performance" class="tab hidden">
+<div class="card"><h1>Performance and goal management</h1><p>Review employee KPIs against targets, create evidence-based update requests and complete a human-reviewed performance cycle.</p>
+<div class="grid">
+<div><label>Employee</label><select id="perfEmployee"></select></div><div><label>Review cycle</label><select id="perfCycle"></select></div>
+</div><br><button id="perfRefresh" class="secondary">Load performance</button><h3>KPIs</h3><div id="perfKpis" class="scroll"></div><h3>Reviews</h3><div id="perfRatings" class="scroll"></div>
+</div>
+<div class="grid">
+<div class="card employee-only"><h2>Submit KPI evidence</h2><p>Employees propose actual values; manager approval is required.</p><label>KPI</label><select id="evidenceKpi"></select>
+<label>Proposed actual</label><input id="evidenceActual" type="number" step="any">
+<label>Evidence / notes</label><textarea id="evidenceNote" placeholder="What evidence supports this result?"></textarea><br><br><button id="proposeKpi">Submit for approval</button></div>
+<div class="card employee-only"><h2>Employee self-review</h2><label>Score (1 to 5)</label><input id="selfScore" type="number" value="3" min="1" max="5">
+<label>Self-review summary</label><textarea id="selfNotes" placeholder="Achievements, obstacles, learning and support needed"></textarea><br><br><button id="submitSelf">Submit self-review</button></div>
+<div class="card employee-only"><h2>Monthly check-in</h2><label>Month (YYYY-MM)</label><input id="checkinMonth" placeholder="2026-12">
+<label>Progress and blockers</label><textarea id="checkinText"></textarea><br><br><button id="submitCheckin">Save check-in</button></div>
+<div class="card employee-only"><h2>Growth plan</h2><label>Goals</label><textarea id="growthGoals"></textarea><label>Skills to develop</label><textarea id="growthSkills"></textarea><br><br><button id="saveGrowth">Save plan</button></div>
+</div>
+<div class="card admin-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
+<div class="card admin-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
+</section>
+<section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
+<h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
+<div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
+<p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
+<h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
+<section id="branding" class="tab hidden">
+<div class="card"><h1>Company branding</h1><p>Apply a company's visual identity without editing code. Preview colors collected from public website HTML and stylesheets, review contrast, and approve the palette before applying it throughout the application.</p>
+<div class="notice">Your data stays in your organization's own environment. This feature reads public webpage styling only and does not collect login details, private pages or employee information.</div>
+<div class="grid">
+<div><label>Public company website</label><input id="brandUrl" type="url" placeholder="https://www.company.com" autocapitalize="off" spellcheck="false">
+<div class="row" style="margin-top:12px"><button id="detectBrand">Analyze website</button><button id="revertBrand" class="secondary">Undo preview</button></div></div>
+<div><label>Company / workspace name</label><input id="brandName" placeholder="Company name"></div>
+<div><label>Primary color</label><input id="brandPrimary" type="color" value="#087b81"><label>Accent color</label><input id="brandAccent" type="color" value="#66c6ae"></div>
+</div>
+<h3>Live preview</h3><div id="brandStatus" class="review-status">Default Rengy branding is active.</div>
+<div id="brandPalette" class="theme-preview"></div>
+<div class="row"><button id="saveBrand">Approve & apply to all screens</button><button class="secondary" id="resetBrand">Reset to Rengy defaults</button></div>
+<p><small>Automatically suggested colors are not applied until an administrator approves them. Color settings affect presentation only, not employee data or authorization.</small></p></div></section>
+</div></main>
+<script src="./demo-api.js"></script>
+<script>
+(function(){
+let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false,admin=false;
+const $=id=>document.getElementById(id);
+function status(msg,bad){$('messages').textContent=msg;$('messages').className=bad?'errors':'notice';if(msg)setTimeout(()=>{if($('messages').textContent===msg)$('messages').textContent='';},9000);}
+async function api(path,opts){
+ opts=opts||{};const headers={'content-type':'application/json'};
+ if(token)headers.authorization='Bearer '+token;
+ const r=await fetch('/api'+path,{method:opts.method||'GET',headers,body:opts.data?JSON.stringify(opts.data):undefined});
+ const json=await r.json().catch(()=>({error:'Invalid server response'}));
+ if(!r.ok)throw Error(json.error||'Request failed ('+r.status+')');
+ return json;
+}
+function renderTable(host,heads,rows){
+ const node=$(host);node.replaceChildren();const t=document.createElement('table'),thead=document.createElement('tr');
+ for(const h of heads){const th=document.createElement('th');th.textContent=h;thead.appendChild(th);}
+ t.appendChild(thead);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.dataset.label=heads[tr.children.length]||'';if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
+}
+function metric(host,label,value){const box=document.createElement('div');box.className='metric';const n=document.createElement('strong');n.textContent=value;const txt=document.createElement('small');txt.textContent=label;box.append(n,txt);$(host).appendChild(box);}
+function option(sel,value,label){const el=document.createElement('option');el.value=value;el.textContent=label;$(sel).appendChild(el);}
+function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
+async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
+function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav [data-tab]').forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle('active',active);x.setAttribute('aria-current',active?'page':'false');});}
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='branding')execute(loadBrand);});
+$('loginBtn').onclick=()=>execute(async()=>{
+ const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
+ token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
+ document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
+ document.querySelectorAll('.employee-only').forEach(el=>el.classList.toggle('hidden',admin));
+ document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&!['training','performance'].includes(el.dataset.tab)));
+ employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);
+ allSelect('perfEmployee',opts);if(admin){tab('dashboard');await loadOverview();}else{tab('training');await loadTraining();}await loadBrand();
+ status('Signed in');
+});
+$('logout').onclick=()=>{token='';window.location.reload();};
+async function loadOverview(){
+ const r=await api('/intelligence/overview');$('overviewMetrics').replaceChildren();
+ metric('overviewMetrics','Active employees',r.employees.active);metric('overviewMetrics','Training assigned',r.training.assigned);
+ metric('overviewMetrics','Training completed',r.training.completed);metric('overviewMetrics','Training overdue',r.training.overdue);
+ renderTable('departmentTable',['Department','Active employees'],r.departments.map(d=>[d.department,d.employees]));
+}
+async function importPayload(){
+ const file=$('employeeFile').files[0],pasted=$('pastedRows').value;
+ if(file){const base64=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result).split(',')[1]);fr.onerror=reject;fr.readAsDataURL(file);});
+ return {contentBase64:base64,fileName:file.name,sourceName:$('sourceName').value||file.name};}
+ if(pasted.trim())return {inputText:pasted,sourceName:$('sourceName').value||'Pasted table'};
+ throw Error('Select a file or paste a table');
+}
+const fields=['code','name','email','phone','department','managerEmail','managerName','role','isHRAdmin','designation','location','joinDate','employmentType','status'];
+function currentMapping(){const m={};for(const f of fields){const s=$('map_'+f);if(s&&s.value)m[f]=s.value;}return m;}
+async function previewImport(reuse){
+ sourcePayload=reuse?sourcePayload:await importPayload();const data={...sourcePayload};
+ if(reuse)data.mapping=currentMapping();
+ const r=await api('/import/preview',{method:'POST',data});
+ preview=r;currentBatch=r.batchId;
+ $('importStatus').textContent='Rows: '+r.rows+' | Ready: '+r.ready+' | Issues: '+r.errors.length+' | Mapping: '+r.source;
+ $('mapForm').replaceChildren();for(const field of fields){
+  const box=document.createElement('div'),label=document.createElement('label'),sel=document.createElement('select');
+  label.textContent=field;sel.id='map_'+field;
+  const none=document.createElement('option');none.value='';none.textContent='Not mapped';sel.appendChild(none);
+  for(const h of r.headers){const opt=document.createElement('option');opt.value=h;opt.textContent=h;sel.appendChild(opt);}
+  sel.value=r.mapping[field]||'';box.append(label,sel);$('mapForm').appendChild(box);
+ }
+ const correction=$('correctionForm');correction.replaceChildren();
+ if(r.errors.length){const head=document.createElement('h3');head.textContent='Resolve all missing/ambiguous fields in one pass';correction.appendChild(head);}
+ for(const issue of r.errors){
+  const line=document.createElement('div');line.className='grid';
+  const label=document.createElement('label');label.textContent='Row '+issue.row+' • '+issue.field+': '+issue.message;
+  const input=document.createElement('input');input.dataset.row=String(issue.row-1);input.dataset.field=issue.field;input.placeholder='Enter corrected value';line.append(label,input);correction.appendChild(line);
+ }
+ if(r.warnings.length){const summary=document.createElement('p');summary.textContent=r.warnings.length+' non-blocking warnings (sample): '+r.warnings.slice(0,5).map(x=>'Row '+x.row+' '+x.message).join('; ');correction.appendChild(summary);}
+ renderTable('importSample',['Name','Code','Email','Department','Manager'],r.sample.map(s=>[s.name,s.code,s.email,s.department,s.managerName||s.managerEmail]));
+ $('commitBtn').classList.remove('hidden');$('recheckBtn').classList.remove('hidden');
+}
+$('previewBtn').onclick=()=>execute(()=>previewImport(false));
+$('recheckBtn').onclick=()=>execute(()=>previewImport(true));
+$('commitBtn').onclick=()=>execute(async()=>{
+ if(!currentBatch)throw Error('Preview the data first');
+ const mapping=currentMapping(),corrections=[];
+ for(const input of $('correctionForm').querySelectorAll('input[data-row]')){
+  if(!input.value.trim())continue;
+  const f=input.dataset.field,header=mapping[f];
+  if(!header)throw Error('Map '+f+' to an existing source column before correcting');
+  corrections.push({index:Number(input.dataset.row),values:{[header]:input.value.trim()}});
+ }
+ if(!window.confirm('Apply approved employee changes to the database? This action updates existing employee records.'))return;
+ const r=await api('/import/'+currentBatch+'/commit',{method:'POST',data:{mapping,corrections}});
+ $('importStatus').textContent='Import completed • Created '+r.created+' • Updated '+r.updated+' • Unresolved managers '+r.unresolvedManagers.length;
+ $('commitBtn').classList.add('hidden');status('Employee import committed and audited');
+});
+async function loadTraining(){
+ courses=await api('/training/courses');renderTable('courseTable',['Course','Category','Delivery','Status','Action'],courses.map(c=>{
+  const btn=document.createElement('button');btn.textContent=c.status==='draft'?'Publish':'View';
+  btn.className='secondary';btn.onclick=()=>execute(async()=>{
+   if(c.status==='draft'){await api('/training/courses/'+c.id,{method:'PATCH',data:{status:'published'}});await loadTraining();}
+   else{const full=await api('/training/courses/'+c.id);status(full.title+' • '+full.modules.length+' lessons');}
+  });return [c.title,c.category,c.modality,c.status,btn];
+ }));
+ const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
+ allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
+ if(admin){await loadAnalytics();await loadVerification();}
+ await loadMyTraining();
+}
+$('refreshTraining').onclick=()=>execute(loadTraining);
+$('templatesBtn').onclick=()=>execute(async()=>{
+ if(!window.confirm('Create five starter courses as drafts for review?'))return;
+ const templates=await api('/training/demo-templates');
+ for(const c of templates)await api('/training/courses',{method:'POST',data:c});
+ await loadTraining();status('Starter drafts created. Review and publish as appropriate.');
+});
+$('createCourse').onclick=()=>execute(async()=>{
+ await api('/training/courses',{method:'POST',data:{title:$('courseTitle').value,description:$('courseDescription').value,category:$('courseCategory').value,modality:$('courseModality').value,durationMinutes:Number($('courseDuration').value)}});
+ await loadTraining();status('Draft created');
+});
+$('addLesson').onclick=()=>execute(async()=>{
+ const id=$('lessonCourse').value;if(!id)throw Error('Create a course first');
+ await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value}});
+ status('Lesson added');
+});
+$('assignBtn').onclick=()=>execute(async()=>{
+ await api('/training/assignments',{method:'POST',data:{employeeId:$('assignEmployee').value,courseId:$('assignCourse').value,dueDate:$('assignDue').value}});
+ await loadAnalytics();status('Training assigned');
+});
+async function loadAnalytics(){const a=await api('/training/analytics');$('trainingMetrics').replaceChildren();for(const k of ['total','completed','overdue','pending_verification'])metric('trainingMetrics',k.replace(/_/g,' '),a[k]);}
+$('reloadAnalytics').onclick=()=>execute(loadAnalytics);
+async function loadVerification(){
+ const rows=await api('/training/all-assignments');
+ renderTable('verifyTable',['Employee','Course','Due','Progress','Status','Review'],rows.map(x=>{
+  const button=document.createElement('button');button.textContent=x.status==='submitted'?'Verify completion':'—';
+  button.disabled=x.status!=='submitted';button.className='secondary';
+  button.onclick=()=>execute(async()=>{await api('/training/assignments/'+x.id+'/verify',{method:'POST',data:{}});await loadTraining();status('Completion verified');});
+  return [x.employee_name,x.course_title,x.due_date,x.progress+'%',x.status,button];
+ }));
+}
+async function loadMyTraining(){
+ const rows=await api('/training/assignments');renderTable('myTraining',['Course','Progress','Due','Status','Action'],rows.map(a=>{
+  const wrap=document.createElement('div');wrap.className='row';
+  const details=document.createElement('button');details.className='secondary';details.textContent='Read course';
+  details.onclick=()=>execute(async()=>{const course=await api('/training/courses/'+a.course_id);$('quizPanel').replaceChildren();const head=document.createElement('h3');head.textContent=course.title+' • Lessons';$('quizPanel').appendChild(head);for(const m of course.modules){const p=document.createElement('p');p.textContent=m.title+': '+m.content;$('quizPanel').appendChild(p);if(m.resource_url){const link=document.createElement('a');link.href=m.resource_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open learning resource';$('quizPanel').appendChild(link);}}});
+  wrap.appendChild(details);
+  if(a.status!=='submitted'&&a.status!=='completed'){
+   const submit=document.createElement('button');submit.textContent='Submit completion';
+   submit.onclick=()=>execute(async()=>{await api('/training/assignments/'+a.id+'/progress',{method:'PATCH',data:{progress:100}});await loadMyTraining();status('Submitted for manager verification');});
+   wrap.appendChild(submit);
+  }
+  const quiz=document.createElement('button');quiz.textContent='Assessment';quiz.className='secondary';
+  quiz.onclick=()=>execute(async()=>{
+   const quizData=await api('/training/courses/'+a.course_id+'/assessment');
+   const panel=$('quizPanel');panel.replaceChildren();const head=document.createElement('h3');head.textContent='Assessment';panel.appendChild(head);
+   const answers=[];quizData.questions.forEach((q,i)=>{const label=document.createElement('label');label.textContent=q.question;panel.appendChild(label);const select=document.createElement('select');q.options.forEach((v,j)=>{const opt=document.createElement('option');opt.value=j;opt.textContent=v;select.appendChild(opt);});panel.appendChild(select);answers.push(select);});
+   const send=document.createElement('button');send.textContent='Submit answers';send.onclick=()=>execute(async()=>{
+    const results=await api('/training/assessments/'+quizData.id+'/attempt',{method:'POST',data:{answers:answers.map(s=>Number(s.value))}});
+    status('Assessment score '+results.score+'%. '+(results.passed?'Passed':'Retake required'));
+   });panel.appendChild(send);
+  });wrap.appendChild(quiz);return [a.title,a.progress+'%',a.due_date,a.status,wrap];
+ }));
+}
+
+let perfTarget='',perfKpis=[];
+async function loadPerformance(){
+ const target=admin?$('perfEmployee').value:(employees[0]&&employees[0].id);
+ if(!target)return;perfTarget=target;
+ const data=await Promise.all([
+  api('/kpis?employeeId='+encodeURIComponent(target)),
+  api('/ratings?employeeId='+encodeURIComponent(target)),
+  api('/cycles'),
+  api('/growth-plans/'+encodeURIComponent(target))
+ ]);
+ perfKpis=data[0];const ratings=data[1],cycles=data[2],growth=data[3];
+ allSelect('perfCycle',cycles.map(x=>[x.name,x.name+' ('+x.status+')']));
+ renderTable('perfKpis',['KPI','Target','Actual','Unit','Cycle'],perfKpis.map(k=>[k.title,k.target,k.actual,k.unit,k.cycle]));
+ renderTable('perfRatings',['Cycle','Self','Manager','Final','Status'],ratings.map(r=>[r.cycle,r.self_score,r.manager_score,r.final_score,r.status]));
+ allSelect('evidenceKpi',perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')']));
+ $('growthGoals').value=growth.goals||'';$('growthSkills').value=growth.skills||'';
+ if(admin)await loadKpiApprovals();
+}
+$('perfRefresh').onclick=()=>execute(loadPerformance);
+$('proposeKpi').onclick=()=>execute(async()=>{
+ const id=$('evidenceKpi').value;if(!id)throw Error('Select a KPI');
+ await api('/kpis/'+id+'/submissions',{method:'POST',data:{actual:Number($('evidenceActual').value),evidenceNote:$('evidenceNote').value}});
+ status('KPI evidence submitted for manager approval');$('evidenceNote').value='';
+});
+$('submitSelf').onclick=()=>execute(async()=>{
+ const cycle=$('perfCycle').value;if(!cycle)throw Error('Choose a cycle');
+ await api('/ratings/self',{method:'POST',data:{cycle,selfScore:Number($('selfScore').value),selfNotes:$('selfNotes').value}});
+ await loadPerformance();status('Self assessment submitted');
+});
+$('submitManager').onclick=()=>execute(async()=>{
+ const cycle=$('perfCycle').value;if(!cycle||!perfTarget)throw Error('Choose an employee and cycle');
+ await api('/ratings/manager/'+encodeURIComponent(perfTarget),{method:'POST',data:{cycle,managerScore:Number($('mgrScore').value),managerNotes:$('mgrNotes').value}});
+ await loadPerformance();status('Manager review saved');
+});
+$('submitCheckin').onclick=()=>execute(async()=>{
+ await api('/checkins',{method:'POST',data:{month:$('checkinMonth').value,text:$('checkinText').value}});
+ status('Check-in saved');
+});
+$('saveGrowth').onclick=()=>execute(async()=>{
+ const id=admin?perfTarget:(employees[0]&&employees[0].id);if(!id)throw Error('Select employee');
+ await api('/growth-plans/'+encodeURIComponent(id),{method:'PUT',data:{goals:$('growthGoals').value,skills:$('growthSkills').value}});
+ status('Growth plan saved');
+});
+async function loadKpiApprovals(){
+ const rows=await api('/kpis/submissions');
+ renderTable('kpiApprovals',['Employee ID','KPI','Proposed','Evidence','Decision'],rows.map(x=>{
+  const wrap=document.createElement('div');wrap.className='row';
+  for(const decision of ['approved','rejected']){
+   const button=document.createElement('button');button.className=decision==='rejected'?'warn':'secondary';button.textContent=decision;
+   button.onclick=()=>execute(async()=>{await api('/kpis/submissions/'+x.id+'/review',{method:'POST',data:{decision}});await loadPerformance();status('KPI request '+decision);});
+   wrap.appendChild(button);
+  }return [x.employee_id,x.title,x.proposed_actual,x.evidence_note,wrap];
+ }));
+}
+
+async function loadIntel(){await loadAuto();await listActions();}
+$('briefBtn').onclick=()=>execute(async()=>{
+ const id=$('briefEmployee').value;if(!id)throw Error('Select employee');
+ const r=await api('/intelligence/manager-brief/'+encodeURIComponent(id));
+ $('briefResult').replaceChildren();
+ const title=document.createElement('h3');title.textContent=r.employee.name+' • '+r.metrics.length+' KPIs • '+r.training.length+' assignments • '+r.risks.length+' risk flags';$('briefResult').appendChild(title);
+ for(const finding of r.risks){const p=document.createElement('p');p.textContent=JSON.stringify(finding);$('briefResult').appendChild(p);}
+ if(!r.risks.length){const p=document.createElement('p');p.textContent='No thresholds breached in the reviewed evidence.';$('briefResult').appendChild(p);}
+});
+async function loadAuto(){const settings=await api('/intelligence/settings');autoEnabled=settings.enabled;$('autoState').textContent=autoEnabled?'Recommendations enabled':'Paused';$('toggleAuto').textContent=autoEnabled?'Recommendations enabled':'Enable recommendations';}
+$('toggleAuto').onclick=()=>execute(async()=>{await api('/intelligence/settings',{method:'PUT',data:{enabled:true,maxActionsPerRun:50}});await loadAuto();status('Recommendations enabled; no automatic notifications or HR actions');});
+$('stopAuto').onclick=()=>execute(async()=>{await api('/intelligence/settings',{method:'PUT',data:{enabled:false,maxActionsPerRun:50}});await loadAuto();status('Automation paused');});
+$('scanBtn').onclick=()=>execute(async()=>{const r=await api('/intelligence/scan',{method:'POST',data:{}});await listActions();status('Found '+r.found+' potential follow-ups; '+r.inserted+' new proposals');});
+async function listActions(){const a=await api('/intelligence/actions');renderTable('autoActions',['Type','Employee','Evidence','Review'],a.map(x=>{
+ const btn=document.createElement('button');btn.className='secondary';btn.textContent='Approve proposal';btn.onclick=()=>execute(async()=>{await api('/intelligence/actions/'+x.id+'/review',{method:'POST',data:{decision:'approved'}});await listActions();status('Proposal marked approved; no external action taken');});
+ return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
+}));}
+
+const defaultTheme={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE'};
+let committedTheme={...defaultTheme};
+function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
+function lum(hex){return rgb(hex).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);}
+function cr(a,b){return (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);}
+function colorText(hex){return cr(hex,'#FFFFFF')>=cr(hex,'#152C3A')?'#FFFFFF':'#152C3A';}
+function paintTheme(theme){
+ const root=document.documentElement,primary=theme.primary||defaultTheme.primary,accent=theme.accent||defaultTheme.accent;
+ root.style.setProperty('--primary',primary);root.style.setProperty('--accent',accent);
+ root.style.setProperty('--on-primary',colorText(primary));
+ $('brandPrimary').value=primary;$('brandAccent').value=accent;
+ $('brandName').value=theme.brandName||defaultTheme.brandName;
+ $('brandUrl').value=theme.website||'';
+ $('tenantName').textContent=theme.brandName&&theme.brandName!==defaultTheme.brandName?theme.brandName:'';
+ $('brandPalette').replaceChildren();
+ for(const [name,value] of [['Primary',primary],['Accent',accent]]){
+  const outer=document.createElement('div');outer.className='theme-swatch';
+  const box=document.createElement('span');box.className='swatch';box.style.backgroundColor=value;
+  const txt=document.createElement('span');txt.textContent=name+' · '+value.toUpperCase();
+  outer.append(box,txt);$('brandPalette').appendChild(outer);
+ }
+ const ratio=cr(primary,colorText(primary));
+ $('brandStatus').textContent='Preview — '+(theme.brandName||'Rengy')+' · Primary contrast '+ratio.toFixed(1)+':1'+(ratio<4.5?' (review accessibility)':' (accessible for normal button text)');
+}
+async function loadBrand(){
+ const serverTheme=await api('/branding');
+ committedTheme={...defaultTheme,...serverTheme};
+ paintTheme(committedTheme);
+}
+$('detectBrand').onclick=()=>execute(async()=>{
+ if(!$('brandUrl').value)throw Error('Enter your public company website');
+ $('brandStatus').textContent='Analyzing the public website...';
+ const guess=await api('/branding/inspect',{method:'POST',data:{website:$('brandUrl').value.trim()}});
+ paintTheme(guess);status('Palette detected. Review the suggested colors before applying.');
+});
+for(const id of ['brandPrimary','brandAccent','brandName'])$(id).addEventListener('input',()=>{
+ const palette={brandName:$('brandName').value||defaultTheme.brandName,website:$('brandUrl').value,
+   primary:$('brandPrimary').value.toUpperCase(),accent:$('brandAccent').value.toUpperCase()};
+ paintTheme(palette);
+});
+$('revertBrand').onclick=()=>{paintTheme(committedTheme);status('Preview reverted.');};
+$('saveBrand').onclick=()=>execute(async()=>{
+ const palette={brandName:$('brandName').value.trim(),website:$('brandUrl').value.trim(),primary:$('brandPrimary').value,accent:$('brandAccent').value};
+ const saved=await api('/branding',{method:'PUT',data:palette});committedTheme={...defaultTheme,...saved};paintTheme(committedTheme);
+ status('Company branding saved and applied to this workspace');
+});
+$('resetBrand').onclick=()=>execute(async()=>{
+ if(!window.confirm('Reset this workspace to default Rengy branding?'))return;
+ const saved=await api('/branding/reset',{method:'POST',data:{}});committedTheme={...defaultTheme,...saved};paintTheme(committedTheme);
+ status('Rengy branding restored');
+});
+
+})();
+</script>
+<script>
+document.getElementById('email').value='demo@example.invalid';
+document.getElementById('password').value='demo';
+setTimeout(()=>document.getElementById('loginBtn').click(),50);
+</script></body></html>
