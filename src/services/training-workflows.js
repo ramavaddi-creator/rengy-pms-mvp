@@ -1,0 +1,93 @@
+const crypto=require('node:crypto'),db=require('../db/pool');
+const FREQ={once:0,monthly:1,quarterly:3,semiannual:6,annual:12};
+function isoDate(value){
+ const str=String(value||'').slice(0,10);
+ const date=new Date(str+'T00:00:00.000Z');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(str)||Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==str)throw Error('Invalid start date');
+ return str;
+}
+function nextMonth(start,step){
+ const base=new Date(isoDate(start)+'T00:00:00Z'),month=base.getUTCMonth()+step;
+ const year=base.getUTCFullYear()+Math.floor(month/12),m=((month%12)+12)%12;
+ const maxDay=new Date(Date.UTC(year,m+1,0)).getUTCDate();
+ const day=Math.min(base.getUTCDate(),maxDay);
+ return new Date(Date.UTC(year,m,day)).toISOString().slice(0,10);
+}
+function cycleDate(start,frequency,today=new Date().toISOString().slice(0,10)){
+ const base=isoDate(start),now=isoDate(today);
+ if(now<base)return null;
+ if(frequency==='once')return base;
+ const step=FREQ[frequency];if(!step)throw Error('Unsupported schedule');
+ const startYear=Number(base.slice(0,4)),startMonth=Number(base.slice(5,7));
+ const nowYear=Number(now.slice(0,4)),nowMonth=Number(now.slice(5,7));
+ let index=Math.floor(((nowYear-startYear)*12+(nowMonth-startMonth))/step);
+ if(index<0)return null;
+ let slot=nextMonth(base,index*step);
+ if(slot>now)slot=nextMonth(base,(--index)*step);
+ return index<0?null:slot;
+}
+function withDays(day,n){
+ const d=new Date(isoDate(day)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);
+ return d.toISOString().slice(0,10);
+}
+async function audience(client,workflow){
+ let sql="SELECT id FROM employees WHERE status='active'",args=[];
+ if(workflow.audience_type==='department'){sql+=' AND dept_id=$1';args=[workflow.audience_value];}
+ else if(workflow.audience_type==='employee'){sql+=' AND id=$1';args=[workflow.audience_value];}
+ else if(workflow.audience_type!=='all')throw Error('Unsupported audience');
+ sql+=' ORDER BY id LIMIT 10000';
+ return (await client.query(sql,args)).rows;
+}
+async function preview(workflow,today=new Date().toISOString().slice(0,10)){
+ const slot=cycleDate(workflow.start_date,workflow.frequency,today);
+ if(!slot)return {workflowId:workflow.id,periodKey:null,dueDate:null,eligible:0,pending:0,reason:'Not yet scheduled'};
+ const rows=await audience(db,workflow),periodKey='cycle:'+slot;
+ const existing=(await db.query('SELECT employee_id FROM training_assignments WHERE course_id=$1 AND period_key=$2',[workflow.course_id,periodKey])).rows;
+ const assigned=new Set(existing.map(x=>x.employee_id));
+ return {workflowId:workflow.id,periodKey,dueDate:withDays(slot,workflow.due_days),
+  eligible:rows.length,pending:rows.filter(x=>!assigned.has(x.id)).length};
+}
+async function run({today=new Date().toISOString().slice(0,10),actorId=null,manual=false,max=4000}={}){
+ const client=await db.connect();
+ let locked=false;
+ try{
+  const lock=(await client.query('SELECT pg_try_advisory_lock($1) AS acquired',[8726410])).rows[0];
+  if(!lock.acquired)return {status:'busy',created:0,workflows:0};
+  locked=true;
+  const config=(await client.query('SELECT training FROM organization_settings WHERE id=1')).rows[0]?.training||{};
+  if(!manual&&!config.autoAssignEnabled)return {status:'paused',created:0,workflows:0};
+  const workflows=(await client.query("SELECT w.* FROM training_workflows w JOIN training_courses c ON c.id=w.course_id WHERE w.enabled=true AND c.status='published' ORDER BY w.created_at LIMIT 100")).rows;
+  let created=0;const details=[];
+  for(const w of workflows){
+   const slot=cycleDate(w.start_date,w.frequency,today);
+   if(!slot)continue;
+   const people=await audience(client,w),periodKey='cycle:'+slot,dueDate=withDays(slot,w.due_days);
+   let count=0;
+   for(const person of people){
+    if(created>=max)break;
+    const insert=await client.query(
+     'INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date,status,progress,period_key,workflow_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING id',
+     [crypto.randomUUID(),w.course_id,person.id,actorId||w.created_by,dueDate,'assigned',0,periodKey,w.id]);
+    count+=insert.rowCount;created+=insert.rowCount;
+   }
+   details.push({workflowId:w.id,name:w.name,eligible:people.length,created:count,periodKey,dueDate});
+   if(created>=max)break;
+  }
+  await client.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+   [actorId,'training.workflow.run','training_workflow','all',JSON.stringify({created,details,manual})]);
+  return {status:created>=max?'limit-reached':'ok',created,workflows:details.length,details};
+ }finally{
+  if(locked)await client.query('SELECT pg_advisory_unlock($1)',[8726410]).catch(()=>{});
+  client.release();
+ }
+}
+let timer;
+function start(){
+ if(process.env.TRAINING_WORKER_ENABLED!=='true')return;
+ const minutes=Number(process.env.TRAINING_WORKER_INTERVAL_MINUTES||60);
+ if(!Number.isInteger(minutes)||minutes<15||minutes>1440)throw Error('Invalid training worker interval');
+ timer=setInterval(()=>run().catch(e=>console.error('Training workflow run failed:',e.message)),minutes*60000);
+ timer.unref();
+ console.log('Training recurrence monitor ready (config pause is respected)');
+}
+module.exports={cycleDate,isoDate,nextMonth,withDays,preview,run,start};
