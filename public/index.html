@@ -38,9 +38,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div id="importStatus" style="margin-top:14px"></div><div id="mapForm" class="grid"></div><div id="correctionForm"></div>
 <div id="importSample" class="scroll"></div><button id="commitBtn" class="hidden" style="margin-top:12px">Approve and import</button></div></section>
 <section id="training" class="tab hidden">
-<div class="card"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
+<div class="card admin-only"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
 <div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
-<div class="grid"><div class="card"><h2>Create course</h2>
+<div class="grid admin-only"><div class="card"><h2>Create course</h2>
 <label>Title</label><input id="courseTitle" placeholder="Workplace Safety">
 <label>Category</label><input id="courseCategory" placeholder="Manufacturing">
 <label>Description</label><textarea id="courseDescription"></textarea>
@@ -51,8 +51,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <label>Resource URL (optional, HTTP/S)</label><input id="lessonUrl" type="url"><br><br><button id="addLesson">Add lesson</button></div>
 <div class="card"><h2>Assign employee training</h2><label>Published course</label><select class="courseSelect" id="assignCourse"></select>
 <label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
-<div class="card"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
-<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div></section>
+<div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
+<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div>
+<div class="card admin-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
+<div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
+</section>
 <section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
 <h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
 <div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
@@ -61,7 +64,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </div></main>
 <script>
 (function(){
-let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false;
+let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false,admin=false;
 const $=id=>document.getElementById(id);
 function status(msg,bad){$('messages').textContent=msg;$('messages').className=bad?'errors':'notice';if(msg)setTimeout(()=>{if($('messages').textContent===msg)$('messages').textContent='';},9000);}
 async function api(path,opts){
@@ -85,8 +88,12 @@ function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.togg
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='intel')execute(loadIntel);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
- token=r.token;$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
- employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);await loadOverview();status('Signed in');
+ token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
+ document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
+ document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&el.dataset.tab!=='training'));
+ employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);
+ if(admin)await loadOverview();else{tab('training');await loadTraining();}
+ status('Signed in');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
 async function loadOverview(){
@@ -154,7 +161,8 @@ async function loadTraining(){
  }));
  const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
  allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
- await loadAnalytics();
+ if(admin){await loadAnalytics();await loadVerification();}
+ await loadMyTraining();
 }
 $('refreshTraining').onclick=()=>execute(loadTraining);
 $('templatesBtn').onclick=()=>execute(async()=>{
@@ -178,6 +186,38 @@ $('assignBtn').onclick=()=>execute(async()=>{
 });
 async function loadAnalytics(){const a=await api('/training/analytics');$('trainingMetrics').replaceChildren();for(const k of ['total','completed','overdue','pending_verification'])metric('trainingMetrics',k.replace(/_/g,' '),a[k]);}
 $('reloadAnalytics').onclick=()=>execute(loadAnalytics);
+async function loadVerification(){
+ const rows=await api('/training/all-assignments');
+ renderTable('verifyTable',['Employee','Course','Due','Progress','Status','Review'],rows.map(x=>{
+  const button=document.createElement('button');button.textContent=x.status==='submitted'?'Verify completion':'—';
+  button.disabled=x.status!=='submitted';button.className='secondary';
+  button.onclick=()=>execute(async()=>{await api('/training/assignments/'+x.id+'/verify',{method:'POST',data:{}});await loadTraining();status('Completion verified');});
+  return [x.employee_name,x.course_title,x.due_date,x.progress+'%',x.status,button];
+ }));
+}
+async function loadMyTraining(){
+ const rows=await api('/training/assignments');renderTable('myTraining',['Course','Progress','Due','Status','Action'],rows.map(a=>{
+  const wrap=document.createElement('div');wrap.className='row';
+  const details=document.createElement('button');details.className='secondary';details.textContent='Read course';
+  details.onclick=()=>execute(async()=>{const course=await api('/training/courses/'+a.course_id);$('quizPanel').replaceChildren();const head=document.createElement('h3');head.textContent=course.title+' • Lessons';$('quizPanel').appendChild(head);for(const m of course.modules){const p=document.createElement('p');p.textContent=m.title+': '+m.content;$('quizPanel').appendChild(p);if(m.resource_url){const link=document.createElement('a');link.href=m.resource_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open learning resource';$('quizPanel').appendChild(link);}}});
+  wrap.appendChild(details);
+  if(a.status!=='submitted'&&a.status!=='completed'){
+   const submit=document.createElement('button');submit.textContent='Submit completion';
+   submit.onclick=()=>execute(async()=>{await api('/training/assignments/'+a.id+'/progress',{method:'PATCH',data:{progress:100}});await loadMyTraining();status('Submitted for manager verification');});
+   wrap.appendChild(submit);
+  }
+  const quiz=document.createElement('button');quiz.textContent='Assessment';quiz.className='secondary';
+  quiz.onclick=()=>execute(async()=>{
+   const quizData=await api('/training/courses/'+a.course_id+'/assessment');
+   const panel=$('quizPanel');panel.replaceChildren();const head=document.createElement('h3');head.textContent='Assessment';panel.appendChild(head);
+   const answers=[];quizData.questions.forEach((q,i)=>{const label=document.createElement('label');label.textContent=q.question;panel.appendChild(label);const select=document.createElement('select');q.options.forEach((v,j)=>{const opt=document.createElement('option');opt.value=j;opt.textContent=v;select.appendChild(opt);});panel.appendChild(select);answers.push(select);});
+   const send=document.createElement('button');send.textContent='Submit answers';send.onclick=()=>execute(async()=>{
+    const results=await api('/training/assessments/'+quizData.id+'/attempt',{method:'POST',data:{answers:answers.map(s=>Number(s.value))}});
+    status('Assessment score '+results.score+'%. '+(results.passed?'Passed':'Retake required'));
+   });panel.appendChild(send);
+  });wrap.appendChild(quiz);return [a.title,a.progress+'%',a.due_date,a.status,wrap];
+ }));
+}
 async function loadIntel(){await loadAuto();await listActions();}
 $('briefBtn').onclick=()=>execute(async()=>{
  const id=$('briefEmployee').value;if(!id)throw Error('Select employee');

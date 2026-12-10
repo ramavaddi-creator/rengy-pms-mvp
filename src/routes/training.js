@@ -72,6 +72,12 @@ router.post('/assignments',requireRole('manager','admin'),async(req,res,next)=>{
   res.status(201).json(r.rows[0]);
  }catch(e){if(e.code==='23503')return res.status(400).json({error:'Employee not found'});next(e);}
 });
+router.get('/all-assignments',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const r=await db.query('SELECT a.*,c.title AS course_title,e.name AS employee_name,e.code AS employee_code FROM training_assignments a JOIN training_courses c ON c.id=a.course_id JOIN employees e ON e.id=a.employee_id ORDER BY a.created_at DESC LIMIT 300');
+  res.json(r.rows);
+ }catch(e){next(e);}
+});
 router.get('/assignments',async(req,res,next)=>{
  try{
   const employeeId=clean(req.query.employeeId)||req.user.id;
