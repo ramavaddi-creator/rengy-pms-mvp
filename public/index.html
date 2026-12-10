@@ -201,7 +201,8 @@ tr:hover td{background:#FBFCFD}
 <label>Modality</label><select id="courseModality"><option>self-paced</option><option>classroom</option><option>virtual</option><option>blended</option></select>
 <label>Duration (minutes)</label><input id="courseDuration" type="number" value="45"><label>Certificate validity (days; 0 disables)</label><input id="courseCertDays" type="number" min="0" max="3650" value="0"><br><br><button id="createCourse">Create draft</button></div>
 <div class="card"><h2>Add course lesson</h2><label>Course</label><select class="courseSelect" id="lessonCourse"></select>
-<label>Lesson title</label><input id="lessonTitle">
+<label>Approved private file (optional)</label><select id="lessonFile"><option value="">Use an HTTPS link or text lesson</option></select>
+ <label>Lesson title</label><input id="lessonTitle">
 <label>Format</label><select id="lessonMedia"><option value="text">Text</option><option value="video">Video</option><option value="audio">Audio</option><option value="document">Document / PDF</option><option value="image">Image</option></select>
 <label>Text</label><textarea id="lessonContent"></textarea>
 <label>Hosted HTTPS media/document URL</label><input id="lessonUrl" type="url">
@@ -213,6 +214,14 @@ tr:hover td{background:#FBFCFD}
 <label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
 <div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
 <p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div></details>
+<details class="advanced admin-only"><summary>Secure private audio, video and document uploads</summary>
+<p>Optional Cloudflare R2 storage. Uploads must pass an external malware scan before administrative approval. Until configured, use approved HTTPS-hosted content links.</p>
+<div class="grid"><div><label>Draft course</label><select id="mediaCourse"></select>
+<label>Select audio, video, PDF or image</label><input id="mediaFile" type="file" accept=".mp4,.webm,.mp3,.m4a,.ogg,.wav,.pdf,.png,.jpg,.jpeg,.webp,.txt"></div>
+<div><h3>Upload controls</h3><p id="mediaStorageStatus" class="muted">Checking private storage configuration…</p>
+<button id="uploadMedia">Upload to private storage</button><button class="secondary" id="refreshMedia">Refresh scan status</button></div></div>
+<div id="mediaList" class="scroll" aria-live="polite"></div>
+</details>
 <div class="card verifier-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
 <div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
 </section>
@@ -430,7 +439,7 @@ async function loadTraining(){
  }));
  const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
  allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
- if(admin){await loadAnalytics();await loadWorkflowControls();}
+ if(admin){await loadAnalytics();await loadWorkflowControls();await updateMedia();}
  if(isVerifier)await loadVerification();
  await loadMyTraining();
 }
@@ -447,7 +456,7 @@ $('createCourse').onclick=()=>execute(async()=>{
 });
 $('addLesson').onclick=()=>execute(async()=>{
  const id=$('lessonCourse').value;if(!id)throw Error('Create a course first');
- await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value,mediaType:$('lessonMedia').value,captionUrl:$('lessonCaptionUrl').value,transcript:$('lessonTranscript').value,durationSeconds:Number($('lessonDurationSeconds').value)}});
+ await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value,mediaType:$('lessonMedia').value,captionUrl:$('lessonCaptionUrl').value,transcript:$('lessonTranscript').value,durationSeconds:Number($('lessonDurationSeconds').value),mediaFileId:$('lessonFile').value||null}});
  status('Lesson added');
 });
 $('assignBtn').onclick=()=>execute(async()=>{
@@ -476,7 +485,8 @@ async function loadMyTraining(){
    const card=document.createElement('div');card.className='card';
    const title=document.createElement('h4');title.textContent=m.title;card.appendChild(title);
    if(m.content){const p=document.createElement('p');p.textContent=m.content;card.appendChild(p);}
-   const url=m.resource_url,kind=m.media_type||'text';
+   let url=m.resource_url,kind=m.media_type||'text';
+   if(m.media_file_id){const signed=await api('/training-media/'+encodeURIComponent(m.media_file_id)+'/play');url=signed.url;}
    if(url&&url.startsWith('https://')){
     if(kind==='video'||kind==='audio'){
      const media=document.createElement(kind);media.controls=true;media.preload='metadata';media.src=url;media.style.maxWidth='100%';media.style.width='100%';
@@ -731,6 +741,51 @@ $('saveEmployee').onclick=()=>execute(async()=>{
   {method:updating?'PATCH':'POST',data});
  $('employeeEditor').open=false;editEmployeeId=null;
  await loadPeople();status((updating?'Updated ':'Created ')+response.name+'. Account credentials must be provisioned separately.');
+});
+
+
+let mediaReady=false;
+async function updateMedia(){
+ if(!admin)return;
+ const available=await api('/training-media/status');
+ mediaReady=available.enabled===true&&available.storageConfigured===true;
+ $('mediaStorageStatus').textContent=mediaReady?'Private R2 configured. Malware scan required before approval.':'Media upload disabled. Ask administrator to configure private R2 and malware scanning.';
+ $('uploadMedia').disabled=!mediaReady;
+ allSelect('mediaCourse',courses.filter(c=>c.status==='draft').map(c=>[c.id,c.title]));
+ await refreshApprovedLessonFiles();
+}
+async function refreshApprovedLessonFiles(){
+ const id=$('lessonCourse').value;
+ if(!id||!mediaReady){allSelect('lessonFile',[['','Use an HTTPS link or text lesson']]);return;}
+ const files=await api('/training-media/course/'+encodeURIComponent(id));
+ allSelect('lessonFile',[['','Use an HTTPS link or text lesson'],...files.filter(f=>f.status==='approved').map(f=>[f.id,f.file_name])]);
+}
+async function displayMedia(){
+ const id=$('mediaCourse').value;if(!id||!mediaReady){$('mediaList').replaceChildren();return;}
+ const rows=await api('/training-media/course/'+encodeURIComponent(id));
+ renderTable('mediaList',['File','Type','Upload','Scan','Action'],rows.map(f=>{
+  const button=document.createElement('button');button.className='secondary';button.textContent='Approve checked file';
+  button.disabled=f.status!=='pending_review'||f.scan_status!=='clean';
+  button.onclick=()=>execute(async()=>{
+   await api('/training-media/'+encodeURIComponent(f.id)+'/approve',{method:'POST',data:{}});
+   await displayMedia();await refreshApprovedLessonFiles();status('Scanned media approved');
+  });return [f.file_name,f.media_type,f.status,f.scan_status,button];
+ }));
+}
+$('mediaCourse').onchange=()=>execute(displayMedia);
+$('lessonCourse').onchange=()=>execute(refreshApprovedLessonFiles);
+$('refreshMedia').onclick=()=>execute(async()=>{await displayMedia();await refreshApprovedLessonFiles();});
+$('uploadMedia').onclick=()=>execute(async()=>{
+ if(!mediaReady)throw Error('Media storage is disabled');
+ const courseId=$('mediaCourse').value,file=$('mediaFile').files?.[0];
+ if(!courseId||!file)throw Error('Select draft course and a media file');
+ const init=await api('/training-media/initiate',{method:'POST',data:{
+  courseId,fileName:file.name,contentType:file.type,sizeBytes:file.size
+ }});
+ const response=await fetch(init.uploadUrl,{method:'PUT',headers:{'Content-Type':file.type},body:file});
+ if(!response.ok)throw Error('Private storage upload failed; check bucket CORS and upload credentials');
+ await api('/training-media/'+encodeURIComponent(init.id)+'/complete',{method:'POST',data:{}});
+ await displayMedia();status('Uploaded to private storage; external malware scan and HR approval still required.');
 });
 
 let workflowDepartments=[],trainingWorkflows=[];
