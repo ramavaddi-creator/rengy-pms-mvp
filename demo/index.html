@@ -285,7 +285,10 @@ tr:hover td{background:#FBFCFD}
 <label>Link to KPI (optional)</label><select id="proofKpi"><option value="">No KPI</option></select></div>
 <div><label>HTTPS evidence link or internal reference</label><input id="proofLink" placeholder="https://company.example/evidence/...">
 <label>Observed KPI value (optional)</label><input id="proofValue" type="number" step="any">
-<label>Explanation and supporting facts</label><textarea id="proofNote"></textarea></div></div>
+<label>Explanation and supporting facts</label><textarea id="proofNote"></textarea>
+<label>Attach email (.eml), PDF or image (optional)</label>
+<input id="proofFileInput" type="file" accept=".eml,.pdf,.txt,.png,.jpg,.jpeg,.webp">
+<small>File upload requires private R2 storage and a verified malware scanner. Until enabled, paste a company-controlled reference URL instead.</small></div></div>
 <button id="proofSubmit">Stage evidence for manager approval</button><h3>Evidence history</h3><div id="proofRecords" class="scroll"></div>
 </div>
 <details class="advanced verifier-only">
@@ -680,12 +683,26 @@ $('proofSubmit').onclick=()=>execute(async()=>{
  const title=$('proofTitle').value.trim(),metric=$('proofValue').value.trim();
  const employeeId=perfTarget||employees[0]?.id;
  if(!employeeId)throw Error('Select employee');
- await api('/learning-evidence/evidence',{method:'POST',data:{
+ const attachment=$('proofFileInput').files?.[0];
+ if(attachment){
+  const status=await api('/evidence-files/status');
+  if(!status.enabled)throw Error('Private evidence upload requires configured storage and a malware scanner. Use an approved company document link in the meantime.');
+  if(!attachment.type)throw Error('Please choose an EML, PDF, text or supported image with a recognized MIME type');
+ }
+ const staged=await api('/learning-evidence/evidence',{method:'POST',data:{
   employeeId,title,sourceType:$('proofSource').value,sourceReference:$('proofLink').value,
   description:$('proofNote').value,metricValue:metric?Number(metric):null,kpiId:$('proofKpi').value||null
  }});
- $('proofTitle').value='';$('proofNote').value='';$('proofValue').value='';
- await loadPerformance();status('Evidence staged. It has not yet changed the performance score.');
+ if(attachment){
+  const init=await api('/evidence-files/initiate',{method:'POST',data:{
+   evidenceId:staged.id,fileName:attachment.name,contentType:attachment.type,sizeBytes:attachment.size}});
+  const put=await fetch(init.uploadUrl,{method:'PUT',headers:{'Content-Type':attachment.type},body:attachment});
+  if(!put.ok)throw Error('Evidence staged, but private file upload failed. Contact HR; the record remains pending and cannot be approved until corrected.');
+  await api('/evidence-files/'+encodeURIComponent(init.id)+'/complete',{method:'POST',data:{}});
+ }
+ $('proofTitle').value='';$('proofNote').value='';$('proofValue').value='';$('proofFileInput').value='';
+ await loadPerformance();
+ status(attachment?'Evidence stored in private quarantine; await antivirus scan and manager approval.':'Evidence staged; it has not changed the performance score.');
 });
 $('goalCreate').onclick=()=>execute(async()=>{
  if(!isVerifier)throw Error('Manager or HR role required');
