@@ -5,10 +5,13 @@ if(process.env.NODE_ENV==='production'&&!process.env.CORS_ORIGINS)throw Error('C
 const app=express(),origins=(process.env.CORS_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
 app.disable('x-powered-by');
 app.use(cors({origin(origin,callback){if(!origin||process.env.NODE_ENV!=='production'||origins.includes(origin))return callback(null,true);callback(Error('CORS origin rejected'));}}));
-app.use(express.json({limit:'12mb'}));
+app.use(express.json({limit:'12mb',verify(req,res,bytes){
+ if(req.originalUrl==='/api/integrations/evidence')req.rawBody=Buffer.from(bytes);
+}}));
 app.use(morgan(process.env.NODE_ENV==='production'?'tiny':'dev'));
 app.use(express.static(path.join(__dirname,'..','public')));
 app.get('/api/health',(req,res)=>res.json({ok:true,service:'pms-api',version:'1.2'}));
+app.use('/api/integrations',require('./routes/integrations').router);
 app.use('/api/auth',require('./routes/auth'));
 app.use('/api/employees',require('./routes/employees'));
 if(process.env.NODE_ENV!=='production'&&process.env.ENABLE_SETUP_ROUTE==='true')app.use('/api/setup',require('./routes/setup'));
