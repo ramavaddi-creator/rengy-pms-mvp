@@ -20,7 +20,7 @@ jobs:
         env:
           CI: 'true'
         run: |
-          npx --yes netlify-cli@latest deploy --allow-anonymous --no-build --dir=demo --json > /tmp/anonymous-netlify.json
+          npx --yes netlify-cli@latest deploy --allow-anonymous --prod --no-build --dir=demo --json > /tmp/anonymous-netlify.json
           node - <<'NODE'
           const fs=require('fs');
           const j=JSON.parse(fs.readFileSync('/tmp/anonymous-netlify.json','utf8'));
@@ -34,6 +34,15 @@ jobs:
            '\n\nDownload the claim-link artifact from this workflow run. Claim the site promptly; Netlify deletes unclaimed anonymous deployments after one hour. No real employee data is present.\n');
           console.log('PMS_TEMPORARY_DEMO_URL='+url);
           NODE
+      - name: Check public home page after production deploy
+        run: |
+          code=$(curl -sSL -o /tmp/pms-landing.html -w '%{http_code}' --max-time 25 "$(sed -n 's/^Demo URL: //p' netlify-claim.txt)")
+          echo "Netlify public HTTP status: $code"
+          if [ "$code" = '200' ] && grep -q 'class="brand-name">PMS' /tmp/pms-landing.html; then
+            echo 'External HTTP verification: PASSED' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'External HTTP verification: NOT YET PUBLIC (status '"$code"'). Site needs claiming and visibility checks.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Provide ownership claim details
         uses: actions/upload-artifact@v4
         with:
