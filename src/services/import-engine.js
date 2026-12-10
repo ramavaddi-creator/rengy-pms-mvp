@@ -99,14 +99,13 @@ function check(rows,mapping){
 }
 async function suggest(headers,existing){
  const base={...headerMap(headers),...(existing||{})};
- if(!process.env.AI_MAPPING_ENDPOINT||!process.env.AI_MAPPING_TOKEN)return {mapping:base,source:'rules'};
+ const {inferMapping}=require('./model-mapping');
  try{
-  // Only header names, never employee rows, are transmitted to a mapping provider.
-  const rsp=await fetch(process.env.AI_MAPPING_ENDPOINT,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+process.env.AI_MAPPING_TOKEN},body:JSON.stringify({headers,fields:FIELDS,task:'Return a JSON object named mapping mapping standard field names to supplied headers only.'}),signal:AbortSignal.timeout(6000)});
-  if(!rsp.ok)throw Error('Mapping provider unavailable');
-  const json=await rsp.json(),ai=json.mapping||{};
-  for(const [field,header] of Object.entries(ai))if(FIELDS.includes(field)&&headers.includes(header)&&(!base[field]||base[field]===header))base[field]=header;
-  return {mapping:base,source:'ai-assisted'};
+  const result=await inferMapping(headers,FIELDS);
+  for(const [field,header] of Object.entries(result.mapping||{})){
+   if(FIELDS.includes(field)&&headers.includes(header)&&(!base[field]||base[field]===header))base[field]=header;
+  }
+  return {mapping:base,source:result.source};
  }catch(e){return {mapping:base,source:'rules-fallback'};}
 }
 module.exports={FIELDS,headerMap,parseInput,check,suggest,dateValue};
