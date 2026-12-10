@@ -10,7 +10,7 @@ async function cycleOpen(name){
 }
 async function authorizeGoal(user,g){
  if(isAdmin(user))return true;
- if(g.level==='organization')return true;
+ if(g.level==='organization')return false;
  if(g.employee_id)return canAccessEmployee(user,g.employee_id);
  if(g.department_id)return user.dept===g.department_id;
  return false;
@@ -47,7 +47,14 @@ router.post('/',requireRole('manager','admin'),async(req,res,next)=>{
   if(!await cycleOpen(cycle))return res.status(409).json({error:'Goals can be assigned only in an open cycle'});
   if(['organization','department'].includes(level)&&!isAdmin(req.user))return res.status(403).json({error:'Administrator required for company and department goals'});
   if(level==='employee'&&!owner)return res.status(400).json({error:'Individual goals need an employee'});
-  if(level==='department'&&!department)return res.status(400).json({error:'Department goals require a department'});
+  if(['department','team'].includes(level)&&!department)return res.status(400).json({error:'Department and team goals require a department'});
+  if(!isAdmin(req.user)&&department&&department!==req.user.dept)
+   return res.status(403).json({error:'Managers can only manage goals for their own department'});
+  if(level==='organization'&&(owner||department))return res.status(400).json({error:'Organization goals cannot be assigned to an individual department'});
+  if(level==='employee'&&department){
+   const emp=(await db.query('SELECT dept_id FROM employees WHERE id=$1',[owner])).rows[0];
+   if(!emp||emp.dept_id!==department)return res.status(422).json({error:'Employee goal must match their department'});
+  }
   if(owner&&(!await canAccessEmployee(req.user,owner)||req.user.id===owner&&!isAdmin(req.user)))
    return res.status(403).json({error:'You may only assign goals to authorized reports'});
   if(parentId){
@@ -70,7 +77,12 @@ router.post('/:id/approve',requireRole('manager','admin'),async(req,res,next)=>{
  try{
   const g=(await db.query('SELECT * FROM performance_goals WHERE id=$1',[req.params.id])).rows[0];
   if(!g)return res.status(404).json({error:'Goal not found'});
-  if(!await authorizeGoal(req.user,g)||g.employee_id===req.user.id&&!isAdmin(req.user))return res.status(403).json({error:'Independent authorized approval required'});
+  if((g.level==='organization'||g.level==='department')&&!isAdmin(req.user))
+   return res.status(403).json({error:'Company or department goal approval requires an HR administrator'});
+  if(g.created_by===req.user.id&&!isAdmin(req.user))
+   return res.status(403).json({error:'A different authorized reviewer must approve manager-created goals'});
+  if(!await authorizeGoal(req.user,g)||g.employee_id===req.user.id&&!isAdmin(req.user))
+   return res.status(403).json({error:'Independent authorized approval required'});
   if(g.status!=='proposed')return res.status(409).json({error:'Goal is not awaiting approval'});
   if(!await cycleOpen(g.cycle))return res.status(409).json({error:'Cycle already closed'});
   const r=await db.query("UPDATE performance_goals SET status='approved',approved_by=$1,updated_at=now() WHERE id=$2 RETURNING *",[req.user.id,g.id]);
