@@ -471,6 +471,82 @@ async function listActions(){const a=await api('/intelligence/actions');renderTa
  return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
 }));}
 
+
+let orgSettings=null;
+function settingsToForm(config){
+ orgSettings=JSON.parse(JSON.stringify(config));
+ const keys={settingsCompany:'companyName',settingsIndustry:'industry',settingsWebsite:'website',settingsEmail:'contactEmail',settingsPhone:'contactPhone',settingsAddress:'address',settingsTimezone:'timezone',settingsFiscalMonth:'fiscalStartMonth'};
+ for(const [id,key] of Object.entries(keys))$(id).value=config[key]??'';
+ $('settingsReviewCycle').value=config.performance?.cycleFrequency||'quarterly';
+ $('settingsReviewDays').value=config.performance?.reviewNoticeDays??14;
+ $('settingsTrainingDue').value=config.training?.defaultDueDays??14;
+ $('settingsTrainingAuto').checked=config.training?.autoAssignEnabled===true;
+ showCustomFields();
+}
+function showCustomFields(){
+ const el=$('customFieldList');el.replaceChildren();
+ if(!orgSettings?.employeeFields?.length){const p=document.createElement('p');p.textContent='No additional employee fields. Basic employee information is already included.';el.appendChild(p);return;}
+ for(const field of orgSettings.employeeFields){
+  const row=document.createElement('div');row.className='row';row.style.padding='9px 0';row.style.borderBottom='1px solid var(--border)';
+  const text=document.createElement('span');text.style.flex='1';text.textContent=field.label+' · '+field.type+(field.required?' · Required':'');
+  const remove=document.createElement('button');remove.className='secondary';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+field.label);
+  remove.onclick=()=>{orgSettings.employeeFields=orgSettings.employeeFields.filter(f=>f.key!==field.key);showCustomFields();};
+  row.append(text,remove);el.appendChild(row);
+ }
+}
+function formToSettings(){
+ if(!orgSettings)throw Error('Load company settings first');
+ const config=JSON.parse(JSON.stringify(orgSettings));
+ const keys={settingsCompany:'companyName',settingsIndustry:'industry',settingsWebsite:'website',settingsEmail:'contactEmail',settingsPhone:'contactPhone',settingsAddress:'address',settingsTimezone:'timezone'};
+ for(const [id,key] of Object.entries(keys))config[key]=$(id).value.trim();
+ config.fiscalStartMonth=Number($('settingsFiscalMonth').value);
+ config.performance={cycleFrequency:$('settingsReviewCycle').value,reviewNoticeDays:Number($('settingsReviewDays').value)};
+ config.training={defaultDueDays:Number($('settingsTrainingDue').value),autoAssignEnabled:$('settingsTrainingAuto').checked};
+ return config;
+}
+async function loadSettings(){
+ const c=await api('/settings');
+ settingsToForm(c);await loadBrand();
+ if(c.companyName&&c.companyName!=='Your organization')$('tenantName').textContent=c.companyName;
+}
+$('addCustomField').onclick=()=>execute(async()=>{
+ if(!orgSettings)throw Error('Load company settings first');
+ if(orgSettings.employeeFields.length>=20)throw Error('Maximum 20 additional fields');
+ const label=$('customFieldLabel').value.trim(),type=$('customFieldType').value;
+ if(label.length<2)throw Error('Enter a descriptive field label');
+ const key=label.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,34);
+ if(!/^[a-z][a-z0-9_]{1,34}$/.test(key))throw Error('Field label must begin with a letter');
+ if(orgSettings.employeeFields.some(x=>x.key===key))throw Error('That field already exists');
+ const options=type==='select'?$('customFieldOptions').value.split(',').map(x=>x.trim()).filter(Boolean):[];
+ if(type==='select'&&options.length<2)throw Error('Enter at least two dropdown options');
+ orgSettings.employeeFields.push({key,label,type,required:$('customFieldRequired').checked,options});
+ $('customFieldLabel').value='';$('customFieldOptions').value='';$('customFieldRequired').checked=false;showCustomFields();
+});
+$('saveSettings').onclick=()=>execute(async()=>{
+ const result=await api('/settings',{method:'PUT',data:formToSettings()});
+ settingsToForm(result);
+ if(result.companyName&&result.companyName!=='Your organization')$('tenantName').textContent=result.companyName;
+ $('settingsSaved').textContent='Settings saved. New employee fields are available in the employee form.';
+ await loadWorkflowControls();
+ status('Company configuration saved');
+});
+$('exportSettings').onclick=()=>execute(async()=>{
+ const c=formToSettings();
+ delete c.updatedAt;
+ const blob=new Blob([JSON.stringify(c,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');link.href=url;link.download='pms-company-config.json';
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
+});
+$('settingsFile').onchange=()=>execute(async()=>{
+ const f=$('settingsFile').files[0];if(!f)return;
+ if(f.size>50000)throw Error('Configuration file must be below 50 KB');
+ const imported=JSON.parse(await f.text());
+ if(!imported||typeof imported!=='object'||!Array.isArray(imported.employeeFields))throw Error('Invalid configuration format');
+ settingsToForm(imported);$('settingsSaved').textContent='Configuration loaded for review. Select Save to apply changes.';
+ status('Configuration loaded locally. Nothing has been saved yet.');
+});
+
 const defaultTheme={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE'};
 let committedTheme={...defaultTheme};
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
