@@ -24,3 +24,20 @@ If GitHub was never linked, use Netlify **Add new project → Import an existing
 The full application needs a private Render/Node deployment, database schema migration, credentials, permissions and independent data-security acceptance; deploying the static `demo` folder is not an API/backend deployment.
 
 Do **not** move the feature branch into the old Netlify production site until its prior hosting configuration and real-data dependencies are inspected.
+
+## Automated GitHub Actions preview deployment (configured)
+
+A dedicated workflow now runs whenever the feature branch's demo files are pushed: `.github/workflows/netlify-preview.yml`.
+It publishes **only the fictional, browser-only PMS preview** as a Netlify alias. It never replaces the site's production deployment.
+
+GitHub Actions confirmed that the workflow was invoked, but authorization failed because **both** `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` are absent from the repository's Actions secrets/variables. The workflow cannot produce a Netlify URL until those are configured.
+
+To authorize it securely:
+
+1. Open the Netlify site at `https://app.netlify.com/sites/darling-zabaione-719dfa/overview` and confirm it is the correct project. Under **Project configuration → General → Project details → Project information**, copy **Project ID** (also called App ID/Site ID).
+2. Open Netlify **User settings → Applications → Personal access tokens** (https://app.netlify.com/user/applications#personal-access-tokens). Generate a token with the appropriate account permissions.
+3. In GitHub open `https://github.com/ramavaddi-creator/rengy-pms-mvp/settings/secrets/actions`. Add the two **repository secrets** `NETLIFY_SITE_ID` (Project ID) and `NETLIFY_AUTH_TOKEN` (token). **Never send either value in chat or commit it to code.**
+4. Open `https://github.com/ramavaddi-creator/rengy-pms-mvp/actions/workflows/netlify-preview.yml`, choose **Run workflow**, select `feature/ai-smart-import-training-pms`, and run it.
+5. Open the successful run's **Summary** and copy **Live preview**. That is the Netlify URL to share with customers. Check the Help Centre and synthetic-data banner before sharing.
+
+The workflow is not a substitute for a secure production deployment of the separate Node.js/PostgreSQL backend. If authorization fails, inspect the workflow logs instead of guessing a link.

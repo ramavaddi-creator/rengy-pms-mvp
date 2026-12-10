@@ -101,3 +101,9 @@ From Training, select a published course, the audience (everyone, one department
 To allow timed runs instead of manual execution, enable Scheduled Training under Company Settings and set TRAINING_WORKER_ENABLED=true in the private deployment; set optional TRAINING_WORKER_INTERVAL_MINUTES to 60. No external notifications are sent automatically. Training completion follows employee submission and manager verification with optional passing assessment.
 
 The neutral PMS placeholder icon is an inline editable SVG (no proprietary brand). This repository's original GitHub slug remains unchanged; it is an infrastructure name, not a product brand.
+
+## User manual and in-product help
+
+- [User Manual](docs/USER_MANUAL.md) - comprehensive administrator, manager and employee workflows.
+- [Searchable Help Centre](demo/help.html) - built directly into the full application and the synthetic demo via **? Help** and section-specific links. Includes a **Print or save PDF** control.
+- [Netlify deployment configuration](NETLIFY_DEPLOY.md) - details on authorizing the safe GitHub Actions preview and obtaining its verified URL.

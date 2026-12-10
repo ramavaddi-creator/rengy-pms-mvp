@@ -38,3 +38,19 @@ test('neutral PMS wordmark and unified Settings and recurring training controls'
    assert.ok(s.includes('id="'+id+'"'),id);
  }
 });
+
+test('product help is available on both app and demo and links to each screen',()=>{
+ const base=fs.readFileSync('public/index.html','utf8'),demo=fs.readFileSync('demo/index.html','utf8');
+ const a=fs.readFileSync('public/help.html','utf8'),b=fs.readFileSync('demo/help.html','utf8');
+ for(const html of [base,demo]){
+  assert.ok(html.includes('href="./help.html"'));
+  for(const section of ['employees','training','performance','insights','settings'])
+   assert.ok(html.includes('href="./help.html#'+section+'"'),section);
+ }
+ for(const help of [a,b]){
+  assert.ok(help.includes('id="search"'));
+  assert.ok(help.includes('id="printManual"'));
+  for(const section of ['settings','employees','training','repeat','completion','faq'])
+   assert.ok(help.includes('id="'+section+'"'),section);
+ }
+});
