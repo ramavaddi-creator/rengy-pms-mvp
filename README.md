@@ -80,3 +80,9 @@ Set AUTOMATION_WORKER_ENABLED=true and AUTOMATION_MONITOR_INTERVAL_MINUTES=60 (m
 This starts a local private PostgreSQL container, runs migrations, seeds fictional staff and starts the web application. The port is bound to 127.0.0.1 only. To reset ALL local demo records, run docker compose -f docker-compose.demo.yml down -v; this deletes the demo database volume.
 
 Do not expose this demo configuration on the public internet. It is not a substitute for production identity, encryption and tenant-security review.
+
+## Client-shareable demonstration and website branding
+
+The static public demo (in demo/) uses only synthetic records and browser-local simulations. It does not expose the backend or connect to a database. GitHub Pages deployment is configured by .github/workflows/demo-pages.yml, but the repository owner must enable Pages in repository Settings → Pages and select GitHub Actions as its source. Verify a successful workflow before sharing a Pages URL.
+
+The private PMS has Company Branding (administrator only): enter a public HTTPS company website, inspect public HTML and same-origin CSS, review suggested primary and accent colors, adjust manually, and apply site-wide. Brand suggestions are audited and stored in the single-organization database. The extractor rejects internal IPs, nonstandard ports and non-public names. Company websites with inaccessible stylesheets require manual color selection. No employee information is sent to the target website.

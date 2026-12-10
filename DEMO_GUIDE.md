@@ -36,3 +36,9 @@ Ask about organization size, existing HR data formats, review cycle and scoring,
 - Demonstrable: schema migrations, test-backed API, smart import, courses, lessons, assignments, quizzes, employee progress, manager verification, reviewed recommendations.
 - Not demonstrated in the repository: hosted private staging URL, production security assessment, real HR acceptance, SCORM/xAPI/video hosting, autonomous scheduled agents, real AI model connection, per-customer tenant isolation, or certified compliance training.
 - Do not use live employee records for the demo. The source repository is public and has not been merged or production-deployed.
+
+## Visual branding demo and responsive layouts
+
+Use the Company Branding tab on a private running instance: enter a publicly accessible company website, click Analyze website, review the palette and approve. Colors, action buttons, headers and visual accents update without changing employee data. For the public static sample, enter colors manually — real website fetching requires the private backend.
+
+The interface uses horizontal swipe tabs and stacked data cards at phone widths. Confirm the mobile display with an actual device before showing a customer.

@@ -6,3 +6,23 @@ test('embedded admin/learner console script parses successfully',()=>{
  assert.doesNotThrow(()=>new Function(scripts[0]));
  for(const id of ['login','training','import','intel','verifyTable','myTraining','quizPanel','autoActions'])assert.ok(html.includes('id="'+id+'"'),id);
 });
+
+test('responsive UI exposes compact mobile cards, accessible controls and branding tab',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'..','public','index.html'),'utf8');
+ assert.match(html,/<meta name="viewport" content="width=device-width,initial-scale=1">/);
+ assert.match(html,/@media\(max-width:760px\)/);
+ assert.match(html,/td::before\{content:attr\(data-label\)/);
+ assert.match(html,/button:focus-visible/);
+ assert.match(html,/min-height:44px/);
+ assert.match(html,/--primary:/);
+ for(const id of ['branding','detectBrand','brandPrimary','brandAccent','saveBrand','resetBrand'])
+  assert.ok(html.includes('id="'+id+'"'),id);
+});
+test('public synthetic demo loads a fully local API shim before the main app',()=>{
+ const demo=fs.readFileSync(path.join(__dirname,'..','demo','index.html'),'utf8');
+ const shim=fs.readFileSync(path.join(__dirname,'..','demo','demo-api.js'),'utf8');
+ assert.match(demo,/src="\.\/demo-api\.js"/);
+ assert.match(demo,/INTERACTIVE|interactive/i);
+ assert.match(demo,/synthetic employee records/i);
+ assert.doesNotThrow(()=>new Function(shim));
+});

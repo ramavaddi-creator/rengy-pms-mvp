@@ -82,3 +82,18 @@ test('employee KPI evidence requires manager review before actual changes',async
  const observations=await http('/kpis/'+k.id+'/history','GET',undefined,staffToken);
  assert.equal(observations.status,200);assert.equal(Number(observations.data[0].observed_actual),17);
 });
+
+test('branding is admin-controlled, persists and can be reset',async()=>{
+ if(!server)return;
+ const before=await http('/branding');
+ assert.equal(before.status,200);
+ const denied=await http('/branding','PUT',{brandName:'Sample Factory',primary:'#153C64',accent:'#F2A33A'},staffToken);
+ assert.equal(denied.status,403);
+ const saved=await http('/branding','PUT',{brandName:'Sample Factory',website:'https://www.example.org',primary:'#153C64',accent:'#F2A33A'});
+ assert.equal(saved.status,200,JSON.stringify(saved.data));
+ const fetched=await http('/branding');assert.equal(fetched.data.brandName,'Sample Factory');
+ assert.equal(fetched.data.primary,'#153C64');
+ const unsafe=await http('/branding/inspect','POST',{website:'http://127.0.0.1:4000'});assert.equal(unsafe.status,422);
+ const reset=await http('/branding/reset','POST',{});assert.equal(reset.status,200);
+ const restored=await http('/branding');assert.equal(restored.data.brandName,'Rengy Performance OS');
+});
