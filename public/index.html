@@ -29,7 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <label>Password</label><input id="password" type="password" autocomplete="current-password"><br><br><button id="loginBtn">Sign in</button>
 <p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
 <div id="workspace" class="hidden">
-<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="intel">Performance Intelligence</button></nav>
+<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="performance">Performance & KPIs</button><button class="secondary" data-tab="intel">Performance Intelligence</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
 <section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".xlsx,.xls,.csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
@@ -55,6 +55,25 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div>
 <div class="card admin-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
 <div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
+</section>
+<section id="performance" class="tab hidden">
+<div class="card"><h1>Performance and goal management</h1><p>Review employee KPIs against targets, create evidence-based update requests and complete a human-reviewed performance cycle.</p>
+<div class="grid">
+<div><label>Employee</label><select id="perfEmployee"></select></div><div><label>Review cycle</label><select id="perfCycle"></select></div>
+</div><br><button id="perfRefresh" class="secondary">Load performance</button><h3>KPIs</h3><div id="perfKpis" class="scroll"></div><h3>Reviews</h3><div id="perfRatings" class="scroll"></div>
+</div>
+<div class="grid">
+<div class="card"><h2>Submit KPI evidence</h2><p>Employees propose actual values; manager approval is required.</p><label>KPI</label><select id="evidenceKpi"></select>
+<label>Proposed actual</label><input id="evidenceActual" type="number" step="any">
+<label>Evidence / notes</label><textarea id="evidenceNote" placeholder="What evidence supports this result?"></textarea><br><br><button id="proposeKpi">Submit for approval</button></div>
+<div class="card"><h2>Employee self-review</h2><label>Score (1 to 5)</label><input id="selfScore" type="number" value="3" min="1" max="5">
+<label>Self-review summary</label><textarea id="selfNotes" placeholder="Achievements, obstacles, learning and support needed"></textarea><br><br><button id="submitSelf">Submit self-review</button></div>
+<div class="card"><h2>Monthly check-in</h2><label>Month (YYYY-MM)</label><input id="checkinMonth" placeholder="2026-12">
+<label>Progress and blockers</label><textarea id="checkinText"></textarea><br><br><button id="submitCheckin">Save check-in</button></div>
+<div class="card"><h2>Growth plan</h2><label>Goals</label><textarea id="growthGoals"></textarea><label>Skills to develop</label><textarea id="growthSkills"></textarea><br><br><button id="saveGrowth">Save plan</button></div>
+</div>
+<div class="card admin-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
+<div class="card admin-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
 </section>
 <section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
 <h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
@@ -85,14 +104,14 @@ function option(sel,value,label){const el=document.createElement('option');el.va
 function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
 async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
 function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));}
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='intel')execute(loadIntel);});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
  token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
- document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&el.dataset.tab!=='training'));
+ document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&!['training','performance'].includes(el.dataset.tab)));
  employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);
- if(admin)await loadOverview();else{tab('training');await loadTraining();}
+ allSelect('perfEmployee',opts);if(admin)await loadOverview();else{tab('training');await loadTraining();}
  status('Signed in');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
@@ -218,6 +237,62 @@ async function loadMyTraining(){
   });wrap.appendChild(quiz);return [a.title,a.progress+'%',a.due_date,a.status,wrap];
  }));
 }
+
+let perfTarget='',perfKpis=[];
+async function loadPerformance(){
+ const target=admin?$('perfEmployee').value:(employees[0]&&employees[0].id);
+ if(!target)return;perfTarget=target;
+ const data=await Promise.all([
+  api('/kpis?employeeId='+encodeURIComponent(target)),
+  api('/ratings?employeeId='+encodeURIComponent(target)),
+  api('/cycles'),
+  api('/growth-plans/'+encodeURIComponent(target))
+ ]);
+ perfKpis=data[0];const ratings=data[1],cycles=data[2],growth=data[3];
+ allSelect('perfCycle',cycles.map(x=>[x.name,x.name+' ('+x.status+')']));
+ renderTable('perfKpis',['KPI','Target','Actual','Unit','Cycle'],perfKpis.map(k=>[k.title,k.target,k.actual,k.unit,k.cycle]));
+ renderTable('perfRatings',['Cycle','Self','Manager','Final','Status'],ratings.map(r=>[r.cycle,r.self_score,r.manager_score,r.final_score,r.status]));
+ allSelect('evidenceKpi',perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')']));
+ $('growthGoals').value=growth.goals||'';$('growthSkills').value=growth.skills||'';
+ if(admin)await loadKpiApprovals();
+}
+$('perfRefresh').onclick=()=>execute(loadPerformance);
+$('proposeKpi').onclick=()=>execute(async()=>{
+ const id=$('evidenceKpi').value;if(!id)throw Error('Select a KPI');
+ await api('/kpis/'+id+'/submissions',{method:'POST',data:{actual:Number($('evidenceActual').value),evidenceNote:$('evidenceNote').value}});
+ status('KPI evidence submitted for manager approval');$('evidenceNote').value='';
+});
+$('submitSelf').onclick=()=>execute(async()=>{
+ const cycle=$('perfCycle').value;if(!cycle)throw Error('Choose a cycle');
+ await api('/ratings/self',{method:'POST',data:{cycle,selfScore:Number($('selfScore').value),selfNotes:$('selfNotes').value}});
+ await loadPerformance();status('Self assessment submitted');
+});
+$('submitManager').onclick=()=>execute(async()=>{
+ const cycle=$('perfCycle').value;if(!cycle||!perfTarget)throw Error('Choose an employee and cycle');
+ await api('/ratings/manager/'+encodeURIComponent(perfTarget),{method:'POST',data:{cycle,managerScore:Number($('mgrScore').value),managerNotes:$('mgrNotes').value}});
+ await loadPerformance();status('Manager review saved');
+});
+$('submitCheckin').onclick=()=>execute(async()=>{
+ await api('/checkins',{method:'POST',data:{month:$('checkinMonth').value,text:$('checkinText').value}});
+ status('Check-in saved');
+});
+$('saveGrowth').onclick=()=>execute(async()=>{
+ const id=admin?perfTarget:(employees[0]&&employees[0].id);if(!id)throw Error('Select employee');
+ await api('/growth-plans/'+encodeURIComponent(id),{method:'PUT',data:{goals:$('growthGoals').value,skills:$('growthSkills').value}});
+ status('Growth plan saved');
+});
+async function loadKpiApprovals(){
+ const rows=await api('/kpis/submissions');
+ renderTable('kpiApprovals',['Employee ID','KPI','Proposed','Evidence','Decision'],rows.map(x=>{
+  const wrap=document.createElement('div');wrap.className='row';
+  for(const decision of ['approved','rejected']){
+   const button=document.createElement('button');button.className=decision==='rejected'?'warn':'secondary';button.textContent=decision;
+   button.onclick=()=>execute(async()=>{await api('/kpis/submissions/'+x.id+'/review',{method:'POST',data:{decision}});await loadPerformance();status('KPI request '+decision);});
+   wrap.appendChild(button);
+  }return [x.employee_id,x.title,x.proposed_actual,x.evidence_note,wrap];
+ }));
+}
+
 async function loadIntel(){await loadAuto();await listActions();}
 $('briefBtn').onclick=()=>execute(async()=>{
  const id=$('briefEmployee').value;if(!id)throw Error('Select employee');
