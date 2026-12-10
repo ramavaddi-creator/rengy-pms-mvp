@@ -184,7 +184,8 @@ tr:hover td{background:#FBFCFD}
 <label>Assign to</label><select id="wfAudience"><option value="all">All active employees</option><option value="department">One department</option><option value="employee">One employee</option></select>
 <div id="wfAudienceWrap" class="hidden"><label id="wfAudienceLabel">Select audience</label><select id="wfAudienceValue"></select></div>
 </div>
-<div><label>Repeat</label><select id="wfFrequency"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="fortnightly">Every 2 weeks</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="annual">Every year</option></select>
+<div><label>Repeat</label><select id="wfFrequency"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="fortnightly">Every 2 weeks</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="annual">Every year</option><option value="event">On an employee event</option></select>
+<div id="wfEventWrap" class="hidden"><label>Event trigger</label><select id="wfEventType"><option value="onboarding">New employee joins</option><option value="department_transfer">Department changes</option><option value="promotion">Promotion to manager</option><option value="certification_expiring">Certification approaching expiry</option></select></div>
 <label>Start on</label><input id="wfStart" type="date">
 <label>Days to complete</label><input id="wfDueDays" type="number" min="0" max="365" value="14"></div>
 </div>
@@ -305,12 +306,25 @@ tr:hover td{background:#FBFCFD}
 <div><label>KPI target</label><input id="goalKpiTarget" type="number" step="any"><label>KPI weight</label><input id="goalKpiWeight" type="number" value="20" min="1" max="100"></div></div>
 <button id="goalKpiCreate" class="secondary">Add measurable KPI to goal</button>
 </details>
+
+<div class="card"><h2>Measured AI coaching · approval required</h2>
+<p>The agent compares numeric KPI trends with independently verified workplace tasks. External model analysis is optional, explicitly consented to by the employee, and disabled by default.</p>
+<div class="row"><button id="coachAnalyze" class="secondary">Suggest measurable follow-up actions</button><span id="coachSource" class="pill">Rules only by default</span></div>
+<div id="coachResults" aria-live="polite"></div>
+<div class="employee-only"><label><input id="coachConsent" type="checkbox" style="min-height:0;width:auto"> I consent to optional de-identified numeric AI coaching if enabled by my company.</label>
+<button id="coachConsentSave" class="secondary">Save AI consent</button></div>
+</div>
 </section>
 <section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1> <a class="context-help" href="./help.html#insights" target="_blank" rel="noopener" aria-label="Help with Performance intelligence">How it works ↗</a><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
 <h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
 <div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
 <p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
-<h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
+<h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div>
+<div class="card admin-only"><h2>Operational self-diagnostics</h2>
+<p>The system logs backend and worker errors, suggests safe investigation steps, and permits approved health rechecks. It does not rewrite code, change HR data, or deploy itself.</p>
+<div class="row"><button class="secondary" id="opsRefresh">Check system health</button><span id="opsHealth" class="pill">Not checked</span></div>
+<div id="opsIncidents" class="scroll"></div>
+</div></section>
 <section id="settings" class="tab hidden admin-only">
 <div class="card"><h1>Company Settings</h1> <a class="context-help" href="./help.html#settings" target="_blank" rel="noopener" aria-label="Help with Company Settings">How it works ↗</a><p>Configure the organization, employee fields, performance cycles and recurring training defaults in one place. No code changes required.</p>
 <div class="row"><button id="exportSettings" class="secondary">Export configuration</button>
@@ -552,6 +566,51 @@ async function loadMyTraining(){
 }
 
 
+
+$('wfFrequency').onchange=()=>{
+ $('wfEventWrap').classList.toggle('hidden',$('wfFrequency').value!=='event');
+};
+$('coachAnalyze').onclick=()=>execute(async()=>{
+ const target=perfTarget||employees[0]?.id,before=$('compareBefore').value,after=$('compareAfter').value;
+ if(!target||!before||!after||before===after)throw Error('Select two distinct review periods first');
+ const analysis=await api('/agent/coach/'+encodeURIComponent(target)+'?previous='+encodeURIComponent(before)+'&current='+encodeURIComponent(after));
+ $('coachSource').textContent=analysis.modelUsed?'Opt-in AI assistance':'Evidence-based rules';
+ const root=$('coachResults');root.replaceChildren();
+ const context=document.createElement('p');context.textContent='Data confidence: '+analysis.confidence+'. Verified workplace tasks: '+analysis.summary.verifiedTaskCount+'. Comparable KPI trends: '+analysis.summary.matchedKpis;root.appendChild(context);
+ for(const item of analysis.recommendations){
+  const line=document.createElement('p');line.textContent='• '+item.action;root.appendChild(line);
+ }
+ const caveat=document.createElement('small');caveat.textContent='These are suggestions. No appraisal or HR action is made automatically.';root.appendChild(caveat);
+});
+$('coachConsentSave').onclick=()=>execute(async()=>{
+ await api('/agent/consent',{method:'PUT',data:{consented:$('coachConsent').checked}});
+ status($('coachConsent').checked?'Optional AI consent saved; model remains controlled by administrator':'External model consent withdrawn');
+});
+async function loadMyConsent(){
+ if(isVerifier)return;
+ const result=await api('/agent/consent');$('coachConsent').checked=result.consented===true;
+}
+async function loadOpsIncidents(){
+ if(!admin)return;
+ const health=await api('/ops/health');
+ $('opsHealth').textContent=health.database==='healthy'?'Database healthy':'Infrastructure issue';
+ const rows=await api('/ops/incidents');
+ renderTable('opsIncidents',['Severity','Issue','Times','Response'],rows.map(x=>{
+  const group=document.createElement('div');group.className='row';
+  const ack=document.createElement('button');ack.className='secondary';ack.textContent='Acknowledge';
+  ack.onclick=()=>execute(async()=>{await api('/ops/incidents/'+encodeURIComponent(x.id)+'/acknowledge',{method:'POST',data:{}});await loadOpsIncidents();});
+  const recheck=document.createElement('button');recheck.className='secondary';recheck.textContent='Safe recheck';
+  recheck.disabled=!['db_connection','health_check'].includes(x.category);
+  recheck.onclick=()=>execute(async()=>{
+   if(!window.confirm('Run only a safe database health recheck? This will not modify employee data or code.'))return;
+   await api('/ops/incidents/'+encodeURIComponent(x.id)+'/recheck',{method:'POST',data:{confirm:true}});
+   await loadOpsIncidents();
+  });group.append(ack,recheck);
+  return [x.severity,x.description+' • '+x.suggested_fix,x.event_count,group];
+ }));
+}
+$('opsRefresh').onclick=()=>execute(loadOpsIncidents);
+
 let goalData=[];
 async function loadEvidenceAndGoals(target,cycles){
  allSelect('compareBefore',cycles.map(c=>[c.name,c.name]));
@@ -571,7 +630,7 @@ async function loadEvidenceAndGoals(target,cycles){
   const btn=document.createElement('button');btn.className='secondary';btn.textContent='Approve';
   btn.disabled=g.status!=='proposed';btn.onclick=()=>execute(async()=>{
    await api('/goals/'+encodeURIComponent(g.id)+'/approve',{method:'POST',data:{}});
-   await loadEvidenceAndGoals(target,cycles);status('Goal approved');
+   await loadEvidenceAndGoals(target,cycles);await loadMyConsent();status('Goal approved');
   });return [g.level,g.title,g.employee_id||g.department_id||'Company',g.status,btn];
  }));
 }
@@ -737,7 +796,7 @@ async function loadKpiApprovals(){
  }));
 }
 
-async function loadIntel(){await loadAuto();await listActions();}
+async function loadIntel(){await loadAuto();await listActions();await loadOpsIncidents();}
 $('briefBtn').onclick=()=>execute(async()=>{
  const id=$('briefEmployee').value;if(!id)throw Error('Select employee');
  const r=await api('/intelligence/manager-brief/'+encodeURIComponent(id));
@@ -904,7 +963,7 @@ $('wfCreate').onclick=()=>execute(async()=>{
  if(audienceType!=='all'&&!audienceValue)throw Error('Choose a department or employee');
  const name=$('wfName').value.trim();if(!name)throw Error('Give your training workflow a name');
  const data={name,courseId,audienceType,audienceValue,frequency:$('wfFrequency').value,
-  startDate:$('wfStart').value,dueDays:Number($('wfDueDays').value),enabled:true};
+  eventType:$('wfFrequency').value==='event'?$('wfEventType').value:null,startDate:$('wfStart').value,dueDays:Number($('wfDueDays').value),enabled:true};
  const result=await api('/training-workflows/',{method:'POST',data});
  $('wfName').value='';
  await loadWorkflowList();
