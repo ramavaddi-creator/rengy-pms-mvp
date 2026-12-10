@@ -45,12 +45,70 @@ router.get('/:id', async (req, res) => {
   res.json(toPublic(r.rows[0]));
 });
 
+const crypto=require('node:crypto');
+const {employeeInput,fieldValues}=require('../services/employee-fields');
+async function definitions(){
+ const r=await pool.query('SELECT employee_fields FROM organization_settings WHERE id=1');
+ return r.rows[0]?.employee_fields||[];
+}
+router.get('/form-options',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const [fields,depts]=await Promise.all([definitions(),pool.query('SELECT id,name FROM departments ORDER BY name')]);
+  res.json({customFields:fields,departments:depts.rows});
+ }catch(e){next(e);}
+});
+router.post('/',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const v=employeeInput(req.body),attrs=fieldValues(req.body.attributes||{},await definitions(),true);
+  if(v.managerId){
+   const result=await pool.query('SELECT id FROM employees WHERE id=$1 AND status=$2',[v.managerId,'active']);
+   if(!result.rowCount)return res.status(400).json({error:'Reporting manager does not exist'});
+  }
+  const id='E-'+crypto.randomUUID();
+  const r=await pool.query(
+   'INSERT INTO employees(id,code,name,email,phone,dept_id,manager_id,role,designation,location,join_date,employment_type,status,attributes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
+   [id,v.code,v.name,v.email,v.phone,v.deptId,v.managerId,v.role,v.designation,v.location,v.joinDate,v.employmentType,v.status,JSON.stringify(attrs)]);
+  await pool.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+   [req.user.id,'employee.create','employee',id,JSON.stringify({code:v.code})]);
+  res.status(201).json(toPublic(r.rows[0]));
+ }catch(e){if(e.code==='23505')return res.status(409).json({error:'Employee code or email already exists'});
+ if(e.code==='23503')return res.status(400).json({error:'Unknown department or reporting manager'});
+ if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
+});
+router.patch('/:id',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const current=(await pool.query('SELECT * FROM employees WHERE id=$1',[req.params.id])).rows[0];
+  if(!current)return res.status(404).json({error:'Employee not found'});
+  const merged={
+   name:req.body.name??current.name,code:req.body.code??current.code,email:req.body.email??current.email,
+   phone:req.body.phone??current.phone,deptId:req.body.deptId??current.dept_id,
+   managerId:req.body.managerId===undefined?current.manager_id:req.body.managerId,
+   role:req.body.role??current.role,designation:req.body.designation??current.designation,
+   location:req.body.location??current.location,joinDate:req.body.joinDate??(current.join_date instanceof Date?current.join_date.toISOString().slice(0,10):current.join_date),
+   employmentType:req.body.employmentType??current.employment_type,status:req.body.status??current.status
+  };
+  // Disallow role elevation through an employee-profile edit.
+  if(!['employee','manager'].includes(current.role)||current.is_hr_admin)return res.status(403).json({error:'Privileged account changes require a separate identity workflow'});
+  if(merged.managerId===current.id)return res.status(400).json({error:'Employee cannot report to themselves'});
+  const v=employeeInput(merged);
+  const attrs={...current.attributes,...fieldValues(req.body.attributes,await definitions())};
+  const r=await pool.query(
+   'UPDATE employees SET code=$1,name=$2,email=$3,phone=$4,dept_id=$5,manager_id=$6,role=$7,designation=$8,location=$9,join_date=$10,employment_type=$11,status=$12,attributes=$13 WHERE id=$14 RETURNING *',
+   [v.code,v.name,v.email,v.phone,v.deptId,v.managerId,v.role,v.designation,v.location,v.joinDate,v.employmentType,v.status,JSON.stringify(attrs),current.id]);
+  await pool.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+   [req.user.id,'employee.update','employee',current.id,JSON.stringify({changedFields:Object.keys(req.body)})]);
+  res.json(toPublic(r.rows[0]));
+ }catch(e){if(e.code==='23505')return res.status(409).json({error:'Employee code or email already exists'});
+ if(e.code==='23503')return res.status(400).json({error:'Invalid department or manager'});
+ if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
+});
+
 function toPublic(e) {
   return {
     id: e.id, code: e.code, name: e.name, email: e.email, phone: e.phone,
     dept: e.dept_id, managerId: e.manager_id, role: e.role, isHRAdmin: e.is_hr_admin,
     designation: e.designation, location: e.location, joinDate: e.join_date,
-    employmentType: e.employment_type, status: e.status
+    employmentType: e.employment_type, status: e.status, attributes: e.attributes||{}
   };
 }
 
