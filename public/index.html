@@ -286,7 +286,7 @@ tr:hover td{background:#FBFCFD}
 <label>Attach email (.eml), PDF or image (optional)</label>
 <input id="proofFileInput" type="file" accept=".eml,.pdf,.txt,.png,.jpg,.jpeg,.webp">
 <small>File upload requires private R2 storage and a verified malware scanner. Until enabled, paste a company-controlled reference URL instead.</small></div></div>
-<button id="proofSubmit">Stage evidence for manager approval</button><h3>Evidence history</h3><div id="proofRecords" class="scroll"></div>
+<button id="proofSubmit">Stage evidence for manager approval</button><h3>Evidence history</h3><div id="proofRecords" class="scroll"></div><div id="proofAttachments" class="scroll" aria-live="polite"></div>
 </div>
 <details class="advanced verifier-only">
 <summary>Cascading goals and manager approvals</summary>
@@ -619,6 +619,21 @@ async function loadEvidenceAndGoals(target,cycles){
  const rows=await api('/learning-evidence/evidence?employeeId='+encodeURIComponent(target));
  renderTable('proofRecords',['Date','Evidence','Source','Status','Review action'],rows.map(e=>{
   const block=document.createElement('div');block.className='row';
+  const openAttachments=document.createElement('button');openAttachments.className='secondary';openAttachments.textContent='Supporting files';
+  openAttachments.onclick=()=>execute(async()=>{
+   const results=await api('/evidence-files/evidence/'+encodeURIComponent(e.id)),container=$('proofAttachments');
+   container.replaceChildren();const label=document.createElement('h4');label.textContent='Private attachments — '+e.title;container.appendChild(label);
+   if(!results.length){const note=document.createElement('p');note.textContent='No file attached. External links are not authenticated proof of source.';container.appendChild(note);}
+   for(const file of results){
+    const row=document.createElement('p');row.textContent=file.file_name+' • '+file.status+' ';
+    if(file.status==='scanned'){
+     const view=await api('/evidence-files/'+encodeURIComponent(file.id)+'/view');
+     const link=document.createElement('a');link.href=view.url;link.rel='noopener noreferrer';link.target='_blank';link.textContent='Open scanned file';
+     row.appendChild(link);
+    }container.appendChild(row);
+   }
+  });
+  block.appendChild(openAttachments);
   if(isVerifier&&e.status==='proposed'){
    const approve=document.createElement('button');approve.className='secondary';
    approve.textContent=e.kpi_id&&e.metric_value!=null?'Approve & update KPI':'Approve evidence';
