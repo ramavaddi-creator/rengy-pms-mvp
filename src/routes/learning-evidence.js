@@ -70,6 +70,10 @@ router.post('/evidence/:id/review',requireRole('manager','admin'),async(req,res,
   const e=(await client.query('SELECT * FROM evidence_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
   if(!e||e.status!=='proposed'){await client.query('ROLLBACK');return res.status(409).json({error:'Evidence is not pending review'});}
   if(e.employee_id===req.user.id||e.submitted_by===req.user.id||!await canAccessEmployee(req.user,e.employee_id)){await client.query('ROLLBACK');return res.status(403).json({error:'Independent reporting manager approval required'});}
+  if(decision==='approved'){
+   const scan=(await client.query("SELECT count(*)::int AS pending FROM appraisal_evidence_files WHERE evidence_id=$1 AND status<>'scanned'",[e.id])).rows[0];
+   if(scan.pending>0){await client.query('ROLLBACK');return res.status(409).json({error:'Appraisal files must pass independent malware scanning before approval'});}
+  }
   if(apply){
    if(!e.kpi_id||e.metric_value===null){await client.query('ROLLBACK');return res.status(422).json({error:'Approved KPI evidence needs a numeric value and linked KPI'});}
    const k=(await client.query('SELECT * FROM kpis WHERE id=$1 FOR UPDATE',[e.kpi_id])).rows[0];
