@@ -546,8 +546,8 @@ $('compareBtn').onclick=()=>execute(async()=>{
  const result=$('compareResults');result.replaceChildren();
  const head=document.createElement('p');head.textContent='Matched KPIs: '+comparison.compared+' • Verified training tasks: '+impact.verifiedTaskOutcomes.length;
  result.appendChild(head);
- const metrics=document.createElement('div');result.appendChild(metrics);
- renderTable(metrics,['KPI','Earlier','Current','Change'],comparison.metrics.map(x=>[
+ const metrics=document.createElement('div');metrics.id='quarterComparisonMetrics';result.appendChild(metrics);
+ renderTable('quarterComparisonMetrics',['KPI','Earlier','Current','Change'],comparison.metrics.map(x=>[
   x.title,x.previousAchievementPercent==null?'Not comparable':x.previousAchievementPercent+'%',
   x.currentAchievementPercent==null?'Unknown':x.currentAchievementPercent+'%',
   x.changePercentagePoints==null?'Not comparable':(x.changePercentagePoints>0?'+':'')+x.changePercentagePoints+' points'

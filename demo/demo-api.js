@@ -12,8 +12,11 @@ const data={
  {id:'E7',code:'DEMO-107',name:'Kavya Singh',email:'kavya@demo.invalid',dept:'OPS',role:'manager',designation:'Operations Lead',status:'active'}
  ],
  departments:[{id:'MKT',name:'Marketing'},{id:'MFG',name:'Manufacturing'},{id:'OPS',name:'Operations'}],
- cycles:[{id:'C3',name:'Q4 FY26',status:'open'}],
+ cycles:[{id:'C2',name:'Q3 FY26',status:'closed'},{id:'C3',name:'Q4 FY26',status:'open'}],
  kpis:[
+ {id:101,employee_id:'E1',title:'Campaign conversion',target:25,actual:16,unit:'%',cycle:'Q3 FY26'},
+ {id:102,employee_id:'E2',title:'Quality inspection compliance',target:96,actual:80,unit:'%',cycle:'Q3 FY26'},
+ {id:103,employee_id:'E2',title:'Safety checks completed',target:100,actual:76,unit:'%',cycle:'Q3 FY26'},
  {id:1,employee_id:'E1',title:'Campaign conversion',target:25,actual:22,unit:'%',cycle:'Q4 FY26'},
  {id:2,employee_id:'E1',title:'Client satisfaction',target:90,actual:93,unit:'%',cycle:'Q4 FY26'},
  {id:3,employee_id:'E2',title:'Quality inspection compliance',target:96,actual:89,unit:'%',cycle:'Q4 FY26'},
@@ -36,6 +39,14 @@ const data={
  settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
  organizationSettings:{companyName:'Your organization',industry:'',website:'',contactEmail:'',contactPhone:'',address:'',timezone:'Asia/Kolkata',fiscalStartMonth:4,employeeFields:[],performance:{cycleFrequency:'quarterly',reviewNoticeDays:14},training:{defaultDueDays:14,autoAssignEnabled:false}},
  trainingWorkflows:[],
+ goals:[{id:'G1',title:'Improve factory quality',level:'organization',cycle:'Q4 FY26',status:'approved',department_id:null,employee_id:null,weight:100},
+ {id:'G2',title:'Reduce defects',level:'department',cycle:'Q4 FY26',status:'approved',department_id:'MFG',employee_id:null,parent_id:'G1',weight:50},
+ {id:'G3',title:'Quality inspection compliance',level:'employee',cycle:'Q4 FY26',status:'approved',department_id:'MFG',employee_id:'E2',parent_id:'G2',weight:30}],
+ evidence:[],outcomeTasks:[{id:'T1',assignment_id:'A1',employee_id:'E2',title:'Apply safety process on production line',
+  metric_name:'Unsafe conditions observed per week',metric_unit:'count',direction:'lower',baseline:10,target:5,actual:6,status:'verified',
+  course_title:'Manufacturing: Workplace Safety',verified_at:'2026-12-08',created_at:'2026-12-01'}],
+ learningChecks:[{id:'LC1',assignment_id:'A1',employee_id:'E2',phase:'before',score:60,verified_at:'2026-12-05'},
+  {id:'LC2',assignment_id:'A1',employee_id:'E2',phase:'after',score:85,verified_at:'2026-12-09'}],
  branding:{brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''}
 };
 let uid=800;
@@ -130,7 +141,66 @@ window.fetch=(original=>async(url,opts={})=>{
   return json({workflowId:w.id,periodKey:w.start_date,dueDate:w.start_date,eligible:group.length,pending:group.filter(e=>!data.assignments.some(a=>a.course_id===w.course_id&&a.employee_id===e.id&&a.period_key===w.start_date)).length});
  }
 
- if(path==='/branding'&&method==='GET')return json(data.branding);
+ if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
+ if(path==='/employees/org-chart')return json({nodes:data.employees.map(e=>({id:e.id,name:e.name,manager_id:e.managerId||null,dept_id:e.dept,role:e.role})),scope:'organization'});
+ if(path==='/goals'&&method==='GET'){
+  const cycle=new URL(uri,location.href).searchParams.get('cycle');
+  return json(data.goals.filter(g=>!cycle||g.cycle===cycle));
+ }
+ if(path==='/goals'&&method==='POST'){
+  const g={id:id('G'),title:p.title,level:p.level,cycle:p.cycle,status:'proposed',parent_id:p.parentId||null,
+   department_id:p.departmentId||null,employee_id:p.employeeId||null,target:p.target,weight:p.weight};
+  data.goals.push(g);return json(g,201);
+ }
+ const approveGoal=path.match(/^\/goals\/([^/]+)\/approve$/);
+ if(approveGoal&&method==='POST'){
+  const g=data.goals.find(x=>x.id===approveGoal[1]);if(!g)return fail('Goal not found',404);
+  g.status='approved';return json(g);
+ }
+ const goalKpi=path.match(/^\/goals\/([^/]+)\/kpis$/);
+ if(goalKpi&&method==='POST'){
+  const g=data.goals.find(x=>x.id===goalKpi[1]);if(!g||g.status!=='approved')return fail('Approved goal required',422);
+  const k={id:++uid,employee_id:g.employee_id,title:p.title,target:p.target,actual:0,weight:p.weight,
+   cycle:g.cycle,unit:p.unit||'count',goal_id:g.id};data.kpis.push(k);return json(k,201);
+ }
+ const goalCompare=path.match(/^\/goals\/comparison\/([^/]+)$/);
+ if(goalCompare){
+  const query=new URL(uri,location.href).searchParams,previous=query.searchParams?.get('previous')||query.get('previous'),current=query.get('current');
+  if(!previous||!current||previous===current)return fail('Select two different cycles');
+  const older=data.kpis.filter(k=>k.employee_id===goalCompare[1]&&k.cycle===previous),
+   newest=data.kpis.filter(k=>k.employee_id===goalCompare[1]&&k.cycle===current);
+  const metrics=newest.map(k=>{
+   const old=older.find(o=>o.title===k.title&&o.unit===k.unit),
+    oldPct=old&&old.target>0?Math.round(100*old.actual/old.target):null,
+    currentPct=k.target>0?Math.round(100*k.actual/k.target):null;
+   return {title:k.title,previousAchievementPercent:oldPct,currentAchievementPercent:currentPct,
+    changePercentagePoints:oldPct===null||currentPct===null?null:currentPct-oldPct,comparable:Boolean(old)};
+  });
+  return json({employeeId:goalCompare[1],compared:metrics.filter(m=>m.comparable).length,
+   unmatched:metrics.filter(m=>!m.comparable).length,metrics});
+ }
+ if(path==='/learning-evidence/evidence'&&method==='GET'){
+  const id=new URL(uri,location.href).searchParams.get('employeeId');
+  return json(data.evidence.filter(e=>e.employee_id===id));
+ }
+ if(path==='/learning-evidence/evidence'&&method==='POST'){
+  if(!p.title)return fail('Title required');
+  const e={id:id('EV'),employee_id:p.employeeId,title:p.title,source_type:p.sourceType,status:'proposed',
+   authenticity:'unverified',source_reference:p.sourceReference,description:p.description,
+   metric_value:p.metricValue,kpi_id:p.kpiId,occurred_at:'2026-12-11'};
+  data.evidence.push(e);return json(e,201);
+ }
+ const impact=path.match(/^\/learning-evidence\/impact\/([^/]+)$/);
+ if(impact){
+  const tasks=data.outcomeTasks.filter(t=>t.employee_id===impact[1]&&t.status==='verified');
+  const checks=data.learningChecks.filter(x=>x.employee_id===impact[1]);
+  return json({employeeId:impact[1],verifiedTaskOutcomes:tasks,unverifiedTaskCount:0,learningChecks:[
+   {assignmentId:'A1',before:{score:60,verified:true},after:{score:85,verified:true},beforeAfterDelta:25,provenLearning:true}
+  ].filter(()=>checks.length>0)});
+ }
+ const moduleEvent=path.match(/^\/training\/assignments\/([^/]+)\/modules\/([^/]+)\/event$/);
+ if(moduleEvent&&method==='POST')return json({ok:true,selfReported:true});
+if(path==='/branding'&&method==='GET')return json(data.branding);
  if(path==='/branding'&&method==='PUT'){data.branding={...p};return json(data.branding);}
  if(path==='/branding/reset'&&method==='POST'){data.branding={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''};return json(data.branding);}
  if(path==='/branding/inspect')return fail('Public static demo cannot inspect websites. Use manual colors here; website analysis works in the private PMS deployment.',422);
