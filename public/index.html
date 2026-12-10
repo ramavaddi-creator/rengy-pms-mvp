@@ -137,7 +137,10 @@ tr:hover td{background:#FBFCFD}
 <section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Admin sign-in</h1><p>Sign in with an existing authorized PMS account. Production demo passwords are disabled.</p>
 <label>Work email</label><input id="email" type="email" autocomplete="username">
 <label>Password</label><input id="password" type="password" autocomplete="current-password"><br><br><button id="loginBtn">Sign in</button>
-<p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
+<div id="passwordResetFlow" class="hidden"><h2>Secure your account</h2>
+<label>Current password</label><input id="resetOldPassword" type="password" autocomplete="current-password">
+<label>New password, 12 characters or more</label><input id="resetNewPassword" type="password" autocomplete="new-password">
+<button id="resetPasswordBtn">Change password</button></div><p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
 <div id="workspace" class="hidden">
 <nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1> <a class="context-help" href="./help.html#start" target="_blank" rel="noopener" aria-label="Help with Executive overview">How it works ↗</a><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
@@ -178,7 +181,7 @@ tr:hover td{background:#FBFCFD}
 <label>Assign to</label><select id="wfAudience"><option value="all">All active employees</option><option value="department">One department</option><option value="employee">One employee</option></select>
 <div id="wfAudienceWrap" class="hidden"><label id="wfAudienceLabel">Select audience</label><select id="wfAudienceValue"></select></div>
 </div>
-<div><label>Repeat</label><select id="wfFrequency"><option value="once">Once</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="annual">Every year</option></select>
+<div><label>Repeat</label><select id="wfFrequency"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="fortnightly">Every 2 weeks</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="annual">Every year</option></select>
 <label>Start on</label><input id="wfStart" type="date">
 <label>Days to complete</label><input id="wfDueDays" type="number" min="0" max="365" value="14"></div>
 </div>
@@ -196,10 +199,16 @@ tr:hover td{background:#FBFCFD}
 <label>Category</label><input id="courseCategory" placeholder="Manufacturing">
 <label>Description</label><textarea id="courseDescription"></textarea>
 <label>Modality</label><select id="courseModality"><option>self-paced</option><option>classroom</option><option>virtual</option><option>blended</option></select>
-<label>Duration (minutes)</label><input id="courseDuration" type="number" value="45"><br><br><button id="createCourse">Create draft</button></div>
+<label>Duration (minutes)</label><input id="courseDuration" type="number" value="45"><label>Certificate validity (days; 0 disables)</label><input id="courseCertDays" type="number" min="0" max="3650" value="0"><br><br><button id="createCourse">Create draft</button></div>
 <div class="card"><h2>Add course lesson</h2><label>Course</label><select class="courseSelect" id="lessonCourse"></select>
-<label>Lesson title</label><input id="lessonTitle"><label>Lesson content</label><textarea id="lessonContent"></textarea>
-<label>Resource URL (optional, HTTP/S)</label><input id="lessonUrl" type="url"><br><br><button id="addLesson">Add lesson</button></div>
+<label>Lesson title</label><input id="lessonTitle">
+<label>Format</label><select id="lessonMedia"><option value="text">Text</option><option value="video">Video</option><option value="audio">Audio</option><option value="document">Document / PDF</option><option value="image">Image</option></select>
+<label>Text</label><textarea id="lessonContent"></textarea>
+<label>Hosted HTTPS media/document URL</label><input id="lessonUrl" type="url">
+<label>Caption URL (optional)</label><input id="lessonCaptionUrl" type="url">
+<label>Transcript</label><textarea id="lessonTranscript"></textarea>
+<label>Media length (seconds)</label><input id="lessonDurationSeconds" type="number" min="0" value="0">
+<p><small>Paste an HTTPS URL from an approved media host. Direct file uploads and malware scanning are not configured.</small></p><button id="addLesson">Add lesson</button></div>
 <div class="card"><h2>Assign employee training</h2><label>Published course</label><select class="courseSelect" id="assignCourse"></select>
 <label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
 <div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
@@ -304,7 +313,9 @@ function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.togg
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='import')execute(loadPeople);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
- token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';isVerifier=admin||r.employee.role==='manager';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
+ token=r.token;
+ if(r.requiresPasswordReset){$('passwordResetFlow').classList.remove('hidden');$('loginBtn').classList.add('hidden');$('password').value='';status('Set a new password before accessing PMS');return;}
+ admin=r.employee.isHRAdmin===true;isVerifier=admin||r.employee.role==='manager';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
  document.querySelectorAll('.verifier-only').forEach(el=>el.classList.toggle('hidden',!isVerifier));
  document.querySelectorAll('.employee-only').forEach(el=>el.classList.toggle('hidden',admin));
@@ -313,6 +324,11 @@ $('loginBtn').onclick=()=>execute(async()=>{
  allSelect('perfEmployee',opts);if(admin){tab('dashboard');await loadOverview();}else{tab('training');await loadTraining();}await loadBrand();
  const company=await api('/settings/company');if(company.companyName&&company.companyName!=='Your organization')$('tenantName').textContent=company.companyName;
  status('Signed in');
+});
+$('resetPasswordBtn').onclick=()=>execute(async()=>{
+ const result=await api('/auth/change-password',{method:'POST',data:{currentPassword:$('resetOldPassword').value,newPassword:$('resetNewPassword').value}});
+ token='';$('passwordResetFlow').classList.add('hidden');$('loginBtn').classList.remove('hidden');$('resetOldPassword').value='';$('resetNewPassword').value='';
+ status('Password updated. Sign in using the new password.');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
 async function loadOverview(){
@@ -392,12 +408,12 @@ $('templatesBtn').onclick=()=>execute(async()=>{
  await loadTraining();status('Starter drafts created. Review and publish as appropriate.');
 });
 $('createCourse').onclick=()=>execute(async()=>{
- await api('/training/courses',{method:'POST',data:{title:$('courseTitle').value,description:$('courseDescription').value,category:$('courseCategory').value,modality:$('courseModality').value,durationMinutes:Number($('courseDuration').value)}});
+ await api('/training/courses',{method:'POST',data:{title:$('courseTitle').value,description:$('courseDescription').value,category:$('courseCategory').value,modality:$('courseModality').value,durationMinutes:Number($('courseDuration').value),certificateValidDays:Number($('courseCertDays').value)}});
  await loadTraining();status('Draft created');
 });
 $('addLesson').onclick=()=>execute(async()=>{
  const id=$('lessonCourse').value;if(!id)throw Error('Create a course first');
- await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value}});
+ await api('/training/courses/'+id+'/modules',{method:'POST',data:{title:$('lessonTitle').value,content:$('lessonContent').value,resourceUrl:$('lessonUrl').value,mediaType:$('lessonMedia').value,captionUrl:$('lessonCaptionUrl').value,transcript:$('lessonTranscript').value,durationSeconds:Number($('lessonDurationSeconds').value)}});
  status('Lesson added');
 });
 $('assignBtn').onclick=()=>execute(async()=>{
@@ -418,8 +434,31 @@ async function loadVerification(){
 async function loadMyTraining(){
  const rows=await api('/training/assignments');renderTable('myTraining',['Course','Progress','Due','Status','Action'],rows.map(a=>{
   const wrap=document.createElement('div');wrap.className='row';
-  const details=document.createElement('button');details.className='secondary';details.textContent='Read course';
-  details.onclick=()=>execute(async()=>{const course=await api('/training/courses/'+a.course_id);$('quizPanel').replaceChildren();const head=document.createElement('h3');head.textContent=course.title+' • Lessons';$('quizPanel').appendChild(head);for(const m of course.modules){const p=document.createElement('p');p.textContent=m.title+': '+m.content;$('quizPanel').appendChild(p);if(m.resource_url){const link=document.createElement('a');link.href=m.resource_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open learning resource';$('quizPanel').appendChild(link);}}});
+  const details=document.createElement('button');details.className='secondary';details.textContent='Open lessons';
+ details.onclick=()=>execute(async()=>{
+  const course=await api('/training/courses/'+a.course_id),panel=$('quizPanel');
+  panel.replaceChildren();const h=document.createElement('h3');h.textContent=course.title+' • Learning';panel.appendChild(h);
+  for(const m of course.modules){
+   const card=document.createElement('div');card.className='card';
+   const title=document.createElement('h4');title.textContent=m.title;card.appendChild(title);
+   if(m.content){const p=document.createElement('p');p.textContent=m.content;card.appendChild(p);}
+   const url=m.resource_url,kind=m.media_type||'text';
+   if(url&&url.startsWith('https://')){
+    if(kind==='video'||kind==='audio'){
+     const media=document.createElement(kind);media.controls=true;media.preload='metadata';media.src=url;media.style.maxWidth='100%';media.style.width='100%';
+     if(kind==='video'){media.playsInline=true;if(m.caption_url?.startsWith('https://')){const track=document.createElement('track');track.kind='captions';track.srclang='en';track.label='Captions';track.src=m.caption_url;media.appendChild(track);}}
+     media.addEventListener('ended',()=>api('/training/assignments/'+a.id+'/modules/'+m.id+'/event',{method:'POST',data:{eventType:'self_reported_complete'}}).catch(()=>{}));
+     card.appendChild(media);
+    }else if(kind==='image'){const image=document.createElement('img');image.src=url;image.alt=m.title;image.loading='lazy';image.style.maxWidth='100%';card.appendChild(image);}
+    else{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=kind==='document'?'Open document':'Open learning resource';card.appendChild(link);}
+   }
+   if(m.transcript){const transcript=document.createElement('details');const label=document.createElement('summary');label.textContent='Transcript';const p=document.createElement('p');p.textContent=m.transcript;transcript.append(label,p);card.appendChild(transcript);}
+   const reviewed=document.createElement('button');reviewed.className='secondary';reviewed.textContent='Mark lesson reviewed';
+   reviewed.onclick=()=>execute(async()=>{await api('/training/assignments/'+a.id+'/modules/'+m.id+'/event',{method:'POST',data:{eventType:'self_reported_complete'}});status('Lesson noted; independent verification is still required');});
+   card.appendChild(reviewed);panel.appendChild(card);
+   api('/training/assignments/'+a.id+'/modules/'+m.id+'/event',{method:'POST',data:{eventType:'opened'}}).catch(()=>{});
+  }
+ });
   wrap.appendChild(details);
   if(a.status!=='submitted'&&a.status!=='completed'){
    const submit=document.createElement('button');submit.textContent='Submit completion';
