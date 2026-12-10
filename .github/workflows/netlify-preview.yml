@@ -1,0 +1,45 @@
+name: Deploy PMS demo to Netlify preview
+on:
+  push:
+    branches: [feature/ai-smart-import-training-pms]
+    paths:
+      - 'demo/**'
+      - 'netlify.toml'
+      - '.github/workflows/netlify-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pms-netlify-preview
+  cancel-in-progress: true
+jobs:
+  publish-demo:
+    runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID || vars.NETLIFY_SITE_ID }}
+    steps:
+      - name: Check out current GitHub branch
+        uses: actions/checkout@v4
+      - name: Prepare Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm authorized Netlify deployment credentials
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::Netlify deployment not authorized. In GitHub Settings > Secrets and variables > Actions, provide NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID for the Netlify site."
+            echo "Netlify deployment blocked: missing NETLIFY_AUTH_TOKEN and/or NETLIFY_SITE_ID." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Publish isolated sample-data preview (never overwrite production)
+        run: |
+          npx --yes netlify-cli@latest deploy --site="$NETLIFY_SITE_ID" --dir=demo --alias=pms-review --json > /tmp/netlify-deploy.json
+          node - <<'NODE'
+          const fs=require('fs');
+          const data=JSON.parse(fs.readFileSync('/tmp/netlify-deploy.json','utf8'));
+          const url=data.deploy_url||data.url||data.deployUrl;
+          if(!url||!url.startsWith('https://'))throw new Error('Netlify did not return a valid deployed HTTPS URL');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### PMS preview deployed\n\n**Live preview:** '+url+'\n\nThis is a synthetic, browser-only demo, not the protected HR backend.\n');
+          console.log('NETLIFY_PREVIEW_URL='+url);
+          NODE
