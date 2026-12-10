@@ -7,15 +7,17 @@ function validation(v){
  const courseId=String(v.courseId||'').trim();
  const audienceType=String(v.audienceType||'all').trim();
  const audienceValue=String(v.audienceValue||'').trim();
- const frequency=String(v.frequency||'once');
+ const frequency=String(v.frequency||'once'),eventType=String(v.eventType||'');
  const startDate=engine.isoDate(v.startDate);
  const dueDays=Number(v.dueDays??14);
  if(name.length<3||!courseId)throw Error('Workflow name and published course are required');
- if(!['once','daily','weekly','fortnightly','monthly','quarterly','semiannual','annual'].includes(frequency))throw Error('Invalid repetition frequency');
+ if(!['once','daily','weekly','fortnightly','monthly','quarterly','semiannual','annual','event'].includes(frequency))throw Error('Invalid repetition frequency');
+ if(frequency==='event'&&!['onboarding','department_transfer','promotion','certification_expiring'].includes(eventType))
+  throw Error('Select an event type');
  if(!['all','department','employee'].includes(audienceType))throw Error('Invalid target audience');
  if(audienceType!=='all'&&!audienceValue)throw Error('Select an audience');
  if(!Number.isInteger(dueDays)||dueDays<0||dueDays>365)throw Error('Due days must be 0–365');
- return {name,courseId,audienceType,audienceValue:audienceType==='all'?'':audienceValue,frequency,startDate,dueDays,enabled:v.enabled===true};
+ return {name,courseId,audienceType,audienceValue:audienceType==='all'?'':audienceValue,frequency,eventType:frequency==='event'?eventType:null,startDate,dueDays,enabled:v.enabled===true};
 }
 router.get('/',async(req,res,next)=>{
  try{const result=await db.query('SELECT w.*,c.title AS course_title FROM training_workflows w JOIN training_courses c ON c.id=w.course_id ORDER BY w.created_at DESC LIMIT 100');res.json(result.rows);}
@@ -35,8 +37,8 @@ router.post('/',async(req,res,next)=>{
   }
   const id=crypto.randomUUID();
   const result=await db.query(
-   'INSERT INTO training_workflows(id,name,course_id,audience_type,audience_value,frequency,start_date,due_days,enabled,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
-   [id,v.name,v.courseId,v.audienceType,v.audienceValue,v.frequency,v.startDate,v.dueDays,v.enabled,req.user.id]);
+   'INSERT INTO training_workflows(id,name,course_id,audience_type,audience_value,frequency,start_date,due_days,enabled,created_by,event_type) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',
+   [id,v.name,v.courseId,v.audienceType,v.audienceValue,v.frequency,v.startDate,v.dueDays,v.enabled,req.user.id,v.eventType]);
   await db.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
    [req.user.id,'training.workflow.create','training_workflow',id,JSON.stringify(v)]);
   res.status(201).json(result.rows[0]);

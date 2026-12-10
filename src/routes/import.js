@@ -2,6 +2,7 @@ const express=require('express'),crypto=require('crypto'),db=require('../db/pool
 const {requireAuth,requireRole}=require('../middleware/auth');
 const {FIELDS,parseInput,check,suggest}=require('../services/import-engine');
 const {checkManager}=require('../services/reporting');
+const {emit}=require('../services/employee-events');
 const router=express.Router();
 router.use(requireAuth,requireRole('admin'));
 function goodMapping(m,rows){
@@ -84,6 +85,7 @@ router.post('/:id/commit',async(req,res,next)=>{
     await client.query('INSERT INTO employees(id,code,name,email,phone,dept_id,designation,location,join_date,employment_type,role,attributes,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
      [id,code,fields[0],fields[1],fields[2],fields[3],fields[4],fields[5],fields[6],fields[7],fields[8]||'employee',fields[10],e.status==='exited'?'exited':'active']);
     created++;
+    if(e.status!=='exited')await emit(client,id,'onboarding','import:'+b.id+':'+id,e.joinDate||null);
    }
    if(e.managerEmail||e.managerName)managers.push({id,managerEmail:e.managerEmail,managerName:e.managerName});
   }

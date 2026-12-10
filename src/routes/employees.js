@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../db/pool');
 const { requireAuth, requireRole, canAccessEmployee,isAdmin } = require('../middleware/auth');
 const reporting=require('../services/reporting');
+const events=require('../services/employee-events');
 const router = express.Router();
 
 // Public-ish directory for the login screen — trimmed fields only.
@@ -85,6 +86,7 @@ router.post('/',requireRole('admin'),async(req,res,next)=>{
   const r=await pool.query(
    'INSERT INTO employees(id,code,name,email,phone,dept_id,manager_id,role,designation,location,join_date,employment_type,status,attributes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
    [id,v.code,v.name,v.email,v.phone,v.deptId,v.managerId,v.role,v.designation,v.location,v.joinDate,v.employmentType,v.status,JSON.stringify(attrs)]);
+  if(v.status==='active')await events.emit(pool,id,'onboarding','employee:'+id,v.joinDate||null);
   await pool.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
    [req.user.id,'employee.create','employee',id,JSON.stringify({code:v.code})]);
   res.status(201).json(toPublic(r.rows[0]));
@@ -113,6 +115,10 @@ router.patch('/:id',requireRole('admin'),async(req,res,next)=>{
   const r=await pool.query(
    'UPDATE employees SET code=$1,name=$2,email=$3,phone=$4,dept_id=$5,manager_id=$6,role=$7,designation=$8,location=$9,join_date=$10,employment_type=$11,status=$12,attributes=$13 WHERE id=$14 RETURNING *',
    [v.code,v.name,v.email,v.phone,v.deptId,v.managerId,v.role,v.designation,v.location,v.joinDate,v.employmentType,v.status,JSON.stringify(attrs),current.id]);
+  if(v.status==='active'&&v.deptId!==current.dept_id)
+   await events.emit(pool,current.id,'department_transfer','transfer:'+crypto.randomUUID());
+  if(v.status==='active'&&v.role==='manager'&&current.role!=='manager')
+   await events.emit(pool,current.id,'promotion','promotion:'+crypto.randomUUID());
   await pool.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
    [req.user.id,'employee.update','employee',current.id,JSON.stringify({changedFields:Object.keys(req.body)})]);
   res.json(toPublic(r.rows[0]));

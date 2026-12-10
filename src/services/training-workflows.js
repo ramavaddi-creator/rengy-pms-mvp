@@ -47,8 +47,46 @@ async function audience(client,workflow){
  sql+=' ORDER BY id LIMIT 10000';
  return (await client.query(sql,args)).rows;
 }
+async function eligibleEvents(client,w,today){
+ const restrictions=[],args=[w.event_type,isoDate(w.start_date),today];
+ if(w.audience_type==='department'){restrictions.push('e.dept_id=$4');args.push(w.audience_value);}
+ if(w.audience_type==='employee'){restrictions.push('e.id=$4');args.push(w.audience_value);}
+ const sql=[
+  'SELECT ev.id,ev.employee_id,ev.occurred_on FROM employee_events ev',
+  'JOIN employees e ON e.id=ev.employee_id',
+  "WHERE e.status='active' AND ev.event_type=$1 AND ev.occurred_on>=$2::date AND ev.occurred_on<=$3::date",
+  ...restrictions.map(s=>'AND '+s),
+  'ORDER BY ev.occurred_on,ev.id LIMIT 10000'
+ ].join(' ');
+ return (await client.query(sql,args)).rows;
+}
+async function dispatchEvents(client,w,today,actorId,remaining){
+ const events=await eligibleEvents(client,w,today);
+ const limited=events.slice(0,remaining);
+ if(!limited.length)return {created:0,eligible:events.length,periodKey:'event',dueDate:null};
+ const uuids=limited.map(()=>crypto.randomUUID()),eids=limited.map(e=>e.employee_id),
+  keys=limited.map(e=>'event:'+e.id),dates=limited.map(e=>withDays(e.occurred_on,w.due_days));
+ const query=[
+  'INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date,status,progress,period_key,workflow_id)',
+  "SELECT b.uid,$1,b.employee,$6,b.due,'assigned',0,b.period,$7",
+  'FROM unnest($2::text[],$3::text[],$4::text[],$5::date[]) AS b(uid,employee,period,due)',
+  'ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING id'
+ ].join(' ');
+ const r=await client.query(query,[w.course_id,uuids,eids,keys,dates,actorId||w.created_by,w.id]);
+ return {created:r.rowCount,eligible:events.length,periodKey:'event',dueDate:null};
+}
+
 async function preview(workflow,today=null){
  if(!today){const row=(await db.query('SELECT timezone FROM organization_settings WHERE id=1')).rows[0];today=dateAtZone(row?.timezone||'UTC');}
+ if(workflow.frequency==='event'){
+  const events=await eligibleEvents(db,workflow,today);
+  const keys=events.map(e=>'event:'+e.id);
+  if(!keys.length)return {workflowId:workflow.id,periodKey:'event',dueDate:null,eligible:0,pending:0};
+  const existing=(await db.query('SELECT employee_id,period_key FROM training_assignments WHERE course_id=$1 AND period_key=ANY($2::text[])',[workflow.course_id,keys])).rows;
+  const done=new Set(existing.map(x=>x.employee_id+'|'+x.period_key));
+  return {workflowId:workflow.id,periodKey:'event',dueDate:null,eligible:events.length,
+   pending:events.filter(e=>!done.has(e.employee_id+'|event:'+e.id)).length};
+ }
  const slot=cycleDate(workflow.start_date,workflow.frequency,today);
  if(!slot)return {workflowId:workflow.id,periodKey:null,dueDate:null,eligible:0,pending:0,reason:'Not yet scheduled'};
  const rows=await audience(db,workflow),periodKey='cycle:'+slot;
@@ -68,9 +106,16 @@ async function run({today=null,actorId=null,manual=false,max=4000}={}){
   const config=configRow.training||{};
   today=today||dateAtZone(configRow.timezone||'UTC');
   if(!manual&&!config.autoAssignEnabled)return {status:'paused',created:0,workflows:0};
+  await require('./employee-events').populateUpcomingCertifications(client,today);
   const workflows=(await client.query("SELECT w.* FROM training_workflows w JOIN training_courses c ON c.id=w.course_id WHERE w.enabled=true AND c.status='published' ORDER BY w.created_at LIMIT 1000")).rows;
   let created=0;const details=[];
   for(const w of workflows){
+   if(w.frequency==='event'){
+    const r=await dispatchEvents(client,w,today,actorId,Math.max(0,max-created));
+    created+=r.created;details.push({workflowId:w.id,name:w.name,...r});
+    if(created>=max)break;
+    continue;
+   }
    const slot=cycleDate(w.start_date,w.frequency,today);
    if(!slot)continue;
    const people=await audience(client,w),periodKey='cycle:'+slot,dueDate=withDays(slot,w.due_days);
