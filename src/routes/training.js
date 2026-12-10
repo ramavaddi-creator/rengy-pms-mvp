@@ -65,7 +65,7 @@ router.post('/assignments',requireRole('manager','admin'),async(req,res,next)=>{
   const due=clean(req.body.dueDate)||null;
   if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))return res.status(400).json({error:'Use YYYY-MM-DD'});
   const id=uuid();
-  const r=await db.query('INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date) VALUES($1,$2,$3,$4,$5) ON CONFLICT(course_id,employee_id) DO NOTHING RETURNING *',
+  const r=await db.query('INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date) VALUES($1,$2,$3,$4,$5) ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING *',
    [id,courseId,employeeId,req.user.id,due]);
   if(!r.rowCount)return res.status(409).json({error:'Already assigned'});
   await audit(req.user.id,'training.assign','training_assignment',id,{courseId,employeeId});
@@ -140,7 +140,7 @@ router.post('/assessments/:id/attempt',async(req,res,next)=>{
  try{
   const a=(await db.query('SELECT * FROM training_assessments WHERE id=$1',[req.params.id])).rows[0];
   if(!a)return res.status(404).json({error:'Assessment not found'});
-  const assignment=(await db.query('SELECT id FROM training_assignments WHERE course_id=$1 AND employee_id=$2',[a.course_id,req.user.id])).rows[0];
+  const assignment=(await db.query('SELECT id FROM training_assignments WHERE course_id=$1 AND employee_id=$2 ORDER BY created_at DESC LIMIT 1',[a.course_id,req.user.id])).rows[0];
   if(!assignment)return res.status(403).json({error:'Course not assigned'});
   const answers=req.body.answers;
   if(!Array.isArray(answers)||answers.length!==a.questions.length||!answers.every(x=>Number.isInteger(x)))return res.status(400).json({error:'Submit one answer index per question'});

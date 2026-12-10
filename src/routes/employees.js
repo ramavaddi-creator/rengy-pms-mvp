@@ -38,6 +38,12 @@ router.get('/', async (req, res) => {
   res.json(rows.map(toPublic));
 });
 
+router.get('/form-options',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const [fields,depts]=await Promise.all([definitions(),pool.query('SELECT id,name FROM departments ORDER BY name')]);
+  res.json({customFields:fields,departments:depts.rows});
+ }catch(e){next(e);}
+});
 router.get('/:id', async (req, res) => {
   if (!await canAccessEmployee(req.user, req.params.id)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM employees WHERE id=$1`, [req.params.id]);
@@ -51,12 +57,7 @@ async function definitions(){
  const r=await pool.query('SELECT employee_fields FROM organization_settings WHERE id=1');
  return r.rows[0]?.employee_fields||[];
 }
-router.get('/form-options',requireRole('admin'),async(req,res,next)=>{
- try{
-  const [fields,depts]=await Promise.all([definitions(),pool.query('SELECT id,name FROM departments ORDER BY name')]);
-  res.json({customFields:fields,departments:depts.rows});
- }catch(e){next(e);}
-});
+
 router.post('/',requireRole('admin'),async(req,res,next)=>{
  try{
   const v=employeeInput(req.body),attrs=fieldValues(req.body.attributes||{},await definitions(),true);

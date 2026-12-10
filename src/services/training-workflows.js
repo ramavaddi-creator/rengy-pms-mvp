@@ -1,7 +1,7 @@
 const crypto=require('node:crypto'),db=require('../db/pool');
 const FREQ={once:0,monthly:1,quarterly:3,semiannual:6,annual:12};
 function isoDate(value){
- const str=String(value||'').slice(0,10);
+ const str=value instanceof Date?value.toISOString().slice(0,10):String(value||'').slice(0,10);
  const date=new Date(str+'T00:00:00.000Z');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(str)||Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==str)throw Error('Invalid start date');
  return str;
