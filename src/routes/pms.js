@@ -57,8 +57,8 @@ router.patch('/kpis/:id', async (req, res) => {
   const u = req.user;
   const isOwner = kpi.employee_id === u.id;
   const isManagerOfDept = u.role === 'manager' && await canAccessEmployee(u, kpi.employee_id);
-  const isAdmin = u.dept === 'EXEC' || u.isHRAdmin;
-  if (!isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'KPI actuals require manager validation' });
+  const admin=isAdmin(u);
+  if (!isManagerOfDept && !admin) return res.status(403).json({ error: 'KPI actuals require manager validation' });
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
@@ -206,8 +206,10 @@ router.post('/checkins', async (req, res) => {
 /* ---------------- Growth plans ---------------- */
 router.get('/growth-plans/:employeeId', async (req, res) => {
   if (!await canAccessEmployee(req.user, req.params.employeeId)) return res.status(403).json({ error: 'Not authorized' });
-  const r = await pool.query(`SELECT * FROM growth_plans WHERE employee_id=$1`, [req.params.employeeId]);
-  res.json(r.rows[0] || { employee_id: req.params.employeeId, goals: '', skills: '', mentor_notes: '' });
+  const r = await pool.query('SELECT * FROM growth_plans WHERE employee_id=$1',[req.params.employeeId]);
+  const data=r.rows[0]||{employee_id:req.params.employeeId,goals:'',skills:'',mentor_notes:''};
+  if(req.user.id===req.params.employeeId&&!isAdmin(req.user))delete data.mentor_notes;
+  res.json(data);
 });
 router.put('/growth-plans/:employeeId', async (req, res) => {
   if (req.params.employeeId !== req.user.id && !isAdmin(req.user)) return res.status(403).json({ error: 'Not authorized' });
@@ -291,7 +293,11 @@ router.get('/reports/recognition.csv', requireRole('admin'), async (req, res) =>
 });
 
 function sendCsv(res, filename, header, dataRows) {
-  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc=v=>{
+    let value=String(v??'');
+    if(/^[=+\-@\t\r]/.test(value))value="'"+value;
+    return '"'+value.replace(/"/g,'""')+'"';
+  };
   const csv = [header, ...dataRows].map(r => r.map(esc).join(',')).join('\n');
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../db/pool');
-const { requireAuth, requireRole, canAccessEmployee } = require('../middleware/auth');
+const { requireAuth, requireRole, canAccessEmployee,isAdmin } = require('../middleware/auth');
+const reporting=require('../services/reporting');
 const router = express.Router();
 
 // Public-ish directory for the login screen — trimmed fields only.
@@ -18,6 +19,10 @@ router.get('/directory', requireAuth, requireRole('admin'), async (req, res) => 
 
 router.use(requireAuth);
 
+router.get('/reporting-tree',requireRole('manager','admin'),async(req,res,next)=>{
+ try{const result=await reporting.descendants(req.user.id);res.json({managerId:req.user.id,reports:result});}
+ catch(e){next(e);}
+});
 router.get('/me', async (req, res) => {
   const r = await pool.query(`SELECT * FROM employees WHERE id=$1`, [req.user.id]);
   if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
@@ -28,7 +33,7 @@ router.get('/me', async (req, res) => {
 router.get('/', async (req, res) => {
   const u = req.user;
   let rows;
-  if (u.dept === 'EXEC' || u.isHRAdmin) {
+  if (isAdmin(u)) {
     rows = (await pool.query(`SELECT * FROM employees ORDER BY dept_id, name`)).rows;
   } else if (u.role === 'manager') {
     rows = (await pool.query(`SELECT * FROM employees WHERE manager_id=$1 ORDER BY name`, [u.id])).rows;
@@ -61,10 +66,7 @@ async function definitions(){
 router.post('/',requireRole('admin'),async(req,res,next)=>{
  try{
   const v=employeeInput(req.body),attrs=fieldValues(req.body.attributes||{},await definitions(),true);
-  if(v.managerId){
-   const result=await pool.query('SELECT id FROM employees WHERE id=$1 AND status=$2',[v.managerId,'active']);
-   if(!result.rowCount)return res.status(400).json({error:'Reporting manager does not exist'});
-  }
+  if(v.managerId)await reporting.checkManager(null,v.managerId);
   const id='E-'+crypto.randomUUID();
   const r=await pool.query(
    'INSERT INTO employees(id,code,name,email,phone,dept_id,manager_id,role,designation,location,join_date,employment_type,status,attributes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
@@ -74,7 +76,7 @@ router.post('/',requireRole('admin'),async(req,res,next)=>{
   res.status(201).json(toPublic(r.rows[0]));
  }catch(e){if(e.code==='23505')return res.status(409).json({error:'Employee code or email already exists'});
  if(e.code==='23503')return res.status(400).json({error:'Unknown department or reporting manager'});
- if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
+ if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown|Circular|Manager|report/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
 });
 router.patch('/:id',requireRole('admin'),async(req,res,next)=>{
  try{
@@ -92,6 +94,7 @@ router.patch('/:id',requireRole('admin'),async(req,res,next)=>{
   if(!['employee','manager'].includes(current.role)||current.is_hr_admin)return res.status(403).json({error:'Privileged account changes require a separate identity workflow'});
   if(merged.managerId===current.id)return res.status(400).json({error:'Employee cannot report to themselves'});
   const v=employeeInput(merged);
+  await reporting.checkManager(current.id,v.managerId);
   const attrs={...current.attributes,...fieldValues(req.body.attributes,await definitions())};
   const r=await pool.query(
    'UPDATE employees SET code=$1,name=$2,email=$3,phone=$4,dept_id=$5,manager_id=$6,role=$7,designation=$8,location=$9,join_date=$10,employment_type=$11,status=$12,attributes=$13 WHERE id=$14 RETURNING *',
@@ -101,7 +104,7 @@ router.patch('/:id',requireRole('admin'),async(req,res,next)=>{
   res.json(toPublic(r.rows[0]));
  }catch(e){if(e.code==='23505')return res.status(409).json({error:'Employee code or email already exists'});
  if(e.code==='23503')return res.status(400).json({error:'Invalid department or manager'});
- if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
+ if(/Employee|employee|field|Custom|Required|Select|Unsupported|Provide|Invalid|Unknown|Circular|Manager|report/i.test(e.message))return res.status(400).json({error:e.message});next(e);}
 });
 
 function toPublic(e) {

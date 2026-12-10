@@ -131,10 +131,10 @@ async function seed() {
     // Insert employees first without manager_id (self-reference resolved after)
     for (const e of employees) {
       await client.query(
-        `INSERT INTO employees (id, code, name, email, phone, password_hash, dept_id, role, is_hr_admin, designation, location, join_date, employment_type)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        `INSERT INTO employees (id, code, name, email, phone, password_hash, dept_id, role, is_hr_admin, designation, location, join_date, employment_type, password_reset_required)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT (id) DO NOTHING`,
-        [e.id, e.code, e.name, e.email, e.phone, passwordHash, e.dept, e.role, e.isHRAdmin, e.designation, e.location, e.joinDate, e.employmentType]
+        [e.id, e.code, e.name, e.email, e.phone, passwordHash, e.dept, e.role, e.isHRAdmin, e.designation, e.location, e.joinDate, e.employmentType, process.env.NODE_ENV!=='test']
       );
     }
     // Wire up manager_id and department head_id
