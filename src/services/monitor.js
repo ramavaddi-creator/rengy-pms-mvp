@@ -12,6 +12,46 @@ async function proposeActions(maxActions=50){
   if(pct<75)proposals.push({type:'review_kpi',employeeId:k.employee_id,key:'K:'+k.id+':'+k.cycle,payload:{recommendation:'Investigate KPI variance with employee and manager',kpiTitle:k.title},evidence:{kpiId:k.id,cycle:k.cycle,target:k.target,actual:k.actual,achievementPercent:pct}});
  }
  for(const a of overdue)proposals.push({type:'followup_training',employeeId:a.employee_id,key:'T:'+a.id,payload:{recommendation:'Request training completion plan',courseTitle:a.title},evidence:{assignmentId:a.id,dueDate:a.due_date}});
+ // Agent step 3: compare previously completed training with independently verified workplace tasks.
+ const outcomes=(await db.query([
+  'SELECT t.id,t.title,t.metric_name,t.baseline,t.actual,t.direction,a.employee_id,c.title AS course_title',
+  'FROM training_outcome_tasks t JOIN training_assignments a ON a.id=t.assignment_id',
+  'JOIN training_courses c ON c.id=a.course_id',
+  "WHERE t.status='verified' AND t.actual IS NOT NULL",
+  'ORDER BY t.verified_at DESC LIMIT 1200'
+ ].join(' '))).rows;
+ for(const t of outcomes){
+  const before=Number(t.baseline),after=Number(t.actual);
+  if(!Number.isFinite(before)||!Number.isFinite(after)||before===0)continue;
+  const improvement=100*(t.direction==='lower'?(before-after)/Math.abs(before):(after-before)/Math.abs(before));
+  if(improvement<=-10)proposals.push({
+   type:'learning_outcome_regression',employeeId:t.employee_id,key:'OUT:'+t.id,
+   payload:{recommendation:'Manager should review whether the employee needs support, changed processes or further practice. Do not presume training failed.',
+    training:t.course_title,task:t.title},
+   evidence:{trainingTaskId:t.id,metric:t.metric_name,baseline:before,actual:after,improvementPercent:Math.round(improvement)}
+  });
+ }
+ const waiting=(await db.query([
+  'SELECT id,employee_id,kpi_id,title,created_at FROM evidence_items',
+  "WHERE status='proposed' AND created_at<now()-interval '3 days'",
+  'ORDER BY created_at LIMIT 800'
+ ].join(' '))).rows;
+ for(const e of waiting)proposals.push({
+  type:'evidence_review_pending',employeeId:e.employee_id,key:'E:'+e.id,
+  payload:{recommendation:'Authorized manager should review staged evidence; do not update appraisal automatically.'},
+  evidence:{evidenceId:e.id,kpiId:e.kpi_id,createdAt:e.created_at}
+ });
+ const expiring=(await db.query([
+  'SELECT id,employee_id,expires_at,course_id FROM employee_certifications',
+  "WHERE expires_at IS NOT NULL AND expires_at<now()+interval '30 days'",
+  'ORDER BY expires_at LIMIT 800'
+ ].join(' '))).rows;
+ for(const c of expiring)proposals.push({
+  type:'certification_renewal',employeeId:c.employee_id,key:'CERT:'+c.id,
+  payload:{recommendation:'Manager should schedule certification refresher and confirm validity.'},
+  evidence:{certificateId:c.id,courseId:c.course_id,expiresAt:c.expires_at}
+ });
+
  let inserted=0;
  for(const p of proposals.slice(0,maxActions)){
   const fingerprint=crypto.createHash('sha256').update(p.key+':'+p.type).digest('hex');
@@ -37,7 +77,8 @@ function startMonitor(){
    if(!settings||!settings.enabled)return;
    const result=await proposeActions(settings.max_actions_per_run);
    await client.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',[null,'automation.scheduled_scan','automation_settings','1',JSON.stringify(result)]);
-  }catch(e){console.error('Background recommendation scan failed:',e.message);}
+  }catch(e){console.error('Background recommendation scan failed:',e.message);
+   require('./incident-engine').report('app_error',e.code||'agent_scan_failure','Agent monitor scan failed; review worker logs').catch(()=>{});}
   finally{if(locked)await client.query('SELECT pg_advisory_unlock($1)',[1247739]).catch(()=>{});client.release();}
  },minutes*60000);
  timer.unref();

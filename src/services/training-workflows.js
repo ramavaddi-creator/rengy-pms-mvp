@@ -102,7 +102,10 @@ function start(){
  if(process.env.TRAINING_WORKER_ENABLED!=='true')return;
  const minutes=Number(process.env.TRAINING_WORKER_INTERVAL_MINUTES||60);
  if(!Number.isInteger(minutes)||minutes<15||minutes>1440)throw Error('Invalid training worker interval');
- timer=setInterval(()=>run().catch(e=>console.error('Training workflow run failed:',e.message)),minutes*60000);
+ timer=setInterval(()=>run().catch(e=>{
+  console.error('Training workflow run failed:',e.message);
+  require('./incident-engine').report('training_worker',e.code||'schedule_error','Training recurrence worker failed; no training completion changed').catch(()=>{});
+ }),minutes*60000);
  timer.unref();
  console.log('Training recurrence monitor ready (config pause is respected)');
 }
