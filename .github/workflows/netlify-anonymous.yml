@@ -1,0 +1,37 @@
+name: Create temporary claimable PMS Netlify demo
+on:
+  push:
+    branches: [feature/ai-smart-import-training-pms]
+    paths:
+      - '.github/workflows/netlify-anonymous.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy synthetic demo as temporary unclaimed Netlify project
+        env:
+          CI: 'true'
+        run: |
+          npx --yes netlify-cli@latest deploy --allow-anonymous --no-build --dir=demo --json > /tmp/anonymous-netlify.json
+          node - <<'NODE'
+          const fs=require('fs');
+          const body=fs.readFileSync('/tmp/anonymous-netlify.json','utf8');
+          let j;
+          try{j=JSON.parse(body);}catch(e){throw Error('Netlify deploy did not return JSON. First chars: '+body.slice(0,300));}
+          const url=j.deploy_url||j.url||j.deployUrl;
+          if(!url||!/^https:\/\//i.test(url))throw Error('Deployment completed without a public HTTPS URL: '+JSON.stringify(j).slice(0,500));
+          const claim=j.claim_url||j.claimUrl||j.claim_link||'';
+          let summary='### Temporary PMS demonstration on Netlify\n\n**Demo URL:** '+url+'\n\n**Claim project:** '+(claim||'See the Netlify CLI output / Netlify dashboard')+'\n\n';
+          summary+='**Important:** Netlify deletes an anonymous project if its ownership is not claimed within one hour. This site uses fictional browser data only.\n';
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
+          console.log('PMS_TEMPORARY_DEMO_URL='+url);
+          if(claim)console.log('NETLIFY_CLAIM_URL='+claim);
+          NODE
