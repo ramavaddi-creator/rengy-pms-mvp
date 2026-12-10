@@ -14,7 +14,9 @@ test('quarterly, annual and one-time dates are repeatable',()=>{
 });
 test('invalid recurrence dates are rejected',()=>{
  assert.throws(()=>t.cycleDate('2026-02-30','monthly'));
- assert.throws(()=>t.cycleDate('2026-01-01','weekly'));
+ assert.throws(()=>t.cycleDate('2026-01-01','invalid-frequency'));
+ assert.equal(t.cycleDate('2026-12-01','weekly','2026-12-16'),'2026-12-15');
+ assert.equal(t.cycleDate('2026-12-01','fortnightly','2026-12-16'),'2026-12-15');
 });
 
 test('PostgreSQL Date objects are accepted as recurrence dates',()=>{

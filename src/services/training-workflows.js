@@ -68,19 +68,23 @@ async function run({today=null,actorId=null,manual=false,max=4000}={}){
   const config=configRow.training||{};
   today=today||dateAtZone(configRow.timezone||'UTC');
   if(!manual&&!config.autoAssignEnabled)return {status:'paused',created:0,workflows:0};
-  const workflows=(await client.query("SELECT w.* FROM training_workflows w JOIN training_courses c ON c.id=w.course_id WHERE w.enabled=true AND c.status='published' ORDER BY w.created_at LIMIT 100")).rows;
+  const workflows=(await client.query("SELECT w.* FROM training_workflows w JOIN training_courses c ON c.id=w.course_id WHERE w.enabled=true AND c.status='published' ORDER BY w.created_at LIMIT 1000")).rows;
   let created=0;const details=[];
   for(const w of workflows){
    const slot=cycleDate(w.start_date,w.frequency,today);
    if(!slot)continue;
    const people=await audience(client,w),periodKey='cycle:'+slot,dueDate=withDays(slot,w.due_days);
    let count=0;
-   for(const person of people){
-    if(created>=max)break;
-    const insert=await client.query(
-     'INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date,status,progress,period_key,workflow_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING id',
-     [crypto.randomUUID(),w.course_id,person.id,actorId||w.created_by,dueDate,'assigned',0,periodKey,w.id]);
-    count+=insert.rowCount;created+=insert.rowCount;
+   const limited=people.slice(0,Math.max(0,max-created));
+   if(limited.length){
+    const ids=limited.map(p=>p.id),assignedIds=ids.map(()=>crypto.randomUUID());
+    const insert=await client.query([
+     'INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date,status,progress,period_key,workflow_id)',
+     "SELECT u.uid,$1,u.eid,$4,$5,'assigned',0,$6,$7",
+     'FROM unnest($2::text[],$3::text[]) AS u(eid,uid)',
+     'ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING id'
+    ].join(' '),[w.course_id,ids,assignedIds,actorId||w.created_by,dueDate,periodKey,w.id]);
+    count=insert.rowCount;created+=count;
    }
    details.push({workflowId:w.id,name:w.name,eligible:people.length,created:count,periodKey,dueDate});
    if(created>=max)break;
