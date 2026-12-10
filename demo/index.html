@@ -618,7 +618,31 @@ async function loadEvidenceAndGoals(target,cycles){
  if(cycles.length>1)$('compareAfter').value=cycles[cycles.length-1].name;
  allSelect('proofKpi',[['','No KPI'],...perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')'])]);
  const rows=await api('/learning-evidence/evidence?employeeId='+encodeURIComponent(target));
- renderTable('proofRecords',['Date','Evidence','Source','Review'],rows.map(e=>[e.occurred_at?.slice(0,10),e.title,e.source_type,e.status]));
+ renderTable('proofRecords',['Date','Evidence','Source','Status','Review action'],rows.map(e=>{
+  const block=document.createElement('div');block.className='row';
+  if(isVerifier&&e.status==='proposed'){
+   const approve=document.createElement('button');approve.className='secondary';
+   approve.textContent=e.kpi_id&&e.metric_value!=null?'Approve & update KPI':'Approve evidence';
+   approve.onclick=()=>execute(async()=>{
+    const willUpdate=Boolean(e.kpi_id&&e.metric_value!=null);
+    const description=willUpdate?'Approving will update the linked KPI actual after your independent source review. Continue?':
+      'Approve this evidence as reviewed?';
+    if(!window.confirm(description))return;
+    await api('/learning-evidence/evidence/'+encodeURIComponent(e.id)+'/review',{method:'POST',
+      data:{decision:'approved',updateKpi:willUpdate}});
+    await loadEvidenceAndGoals(target,cycles);status('Evidence reviewed; decision recorded in audit trail');
+   });
+   const reject=document.createElement('button');reject.className='warn';reject.textContent='Reject';
+   reject.onclick=()=>execute(async()=>{
+    if(!window.confirm('Reject this staged evidence?'))return;
+    await api('/learning-evidence/evidence/'+encodeURIComponent(e.id)+'/review',{method:'POST',
+      data:{decision:'rejected',updateKpi:false}});
+    await loadEvidenceAndGoals(target,cycles);status('Evidence rejected');
+   });
+   block.append(approve,reject);
+  }else{const label=document.createElement('small');label.textContent='Manager approval required';block.appendChild(label);}
+  return [e.occurred_at?.slice(0,10),e.title,e.source_type,e.status,block];
+ }));
  if(!isVerifier)return;
  goalData=await api('/goals?cycle='+encodeURIComponent($('perfCycle').value||''));
  allSelect('goalParent',[['','No parent'],...goalData.filter(g=>g.status==='approved').map(g=>[g.id,g.title+' ('+g.level+')'])]);
@@ -751,7 +775,10 @@ async function loadPerformance(){
   api('/growth-plans/'+encodeURIComponent(target))
  ]);
  perfKpis=data[0];const ratings=data[1],cycles=data[2],growth=data[3];
+ const selectedCycle=$('perfCycle').value;
  allSelect('perfCycle',cycles.map(x=>[x.name,x.name+' ('+x.status+')']));
+ const defaultCycle=cycles.find(x=>x.status==='open')?.name||cycles[cycles.length-1]?.name;
+ $('perfCycle').value=cycles.some(c=>c.name===selectedCycle)?selectedCycle:defaultCycle||'';
  renderTable('perfKpis',['KPI','Target','Actual','Unit','Cycle'],perfKpis.map(k=>[k.title,k.target,k.actual,k.unit,k.cycle]));
  renderTable('perfRatings',['Cycle','Self','Manager','Final','Status'],ratings.map(r=>[r.cycle,r.self_score,r.manager_score,r.final_score,r.status]));
  allSelect('evidenceKpi',perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')']));
