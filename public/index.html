@@ -147,6 +147,26 @@ tr:hover td{background:#FBFCFD}
 <section id="training" class="tab hidden">
 <div class="card admin-only"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
 <div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
+
+<div class="card admin-only" id="repeatTraining">
+<h2>Repeat training with one workflow</h2>
+<p>Set the course, choose who should learn, then select how often. Each recurrence creates a new training assignment and keeps previous completion records.</p>
+<div class="grid">
+<div><label>Training course</label><select id="wfCourse"></select>
+<label>Assign to</label><select id="wfAudience"><option value="all">All active employees</option><option value="department">One department</option><option value="employee">One employee</option></select>
+<div id="wfAudienceWrap" class="hidden"><label id="wfAudienceLabel">Select audience</label><select id="wfAudienceValue"></select></div>
+</div>
+<div><label>Repeat</label><select id="wfFrequency"><option value="once">Once</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="annual">Every year</option></select>
+<label>Start on</label><input id="wfStart" type="date">
+<label>Days to complete</label><input id="wfDueDays" type="number" min="0" max="365" value="14"></div>
+</div>
+<label>Workflow name</label><input id="wfName" placeholder="Example: Quarterly safety refresher">
+<div class="row" style="margin-top:15px"><button id="wfCreate">Create and activate workflow</button><button class="secondary" id="wfRunNow">Assign due training now</button></div>
+<p><small>Review every workflow before activating. Re-running does not create duplicate assignments for the same course, employee and period. Automated runs require enabling the training worker in deployment settings.</small></p>
+<h3>Active and paused workflows</h3><div id="wfList" class="scroll" aria-live="polite"></div>
+<div id="wfPreview" class="review-status" style="margin-top:14px">Select Preview on a workflow to see who will be assigned before running it.</div>
+</div>
+
 <details class="advanced admin-only" id="trainingEditor">
 <summary>Manage courses, lessons and assignments</summary>
 <div class="grid"><div class="card"><h2>Create course</h2>
@@ -336,7 +356,7 @@ async function loadTraining(){
  }));
  const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
  allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
- if(admin){await loadAnalytics();await loadVerification();}
+ if(admin){await loadAnalytics();await loadVerification();await loadWorkflowControls();}
  await loadMyTraining();
 }
 $('refreshTraining').onclick=()=>execute(loadTraining);
@@ -467,6 +487,71 @@ async function listActions(){const a=await api('/intelligence/actions');renderTa
  return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
 }));}
 
+
+
+let workflowDepartments=[],trainingWorkflows=[];
+async function loadWorkflowControls(){
+ if(!admin)return;
+ if(!courses.length)courses=await api('/training/courses');
+ allSelect('wfCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
+ workflowDepartments=await api('/departments');
+ const org=await api('/settings');
+ $('wfDueDays').value=org.training?.defaultDueDays??14;
+ if(!$('wfStart').value)$('wfStart').value=new Date().toISOString().slice(0,10);
+ updateWorkflowAudience();await loadWorkflowList();
+}
+function updateWorkflowAudience(){
+ const type=$('wfAudience').value;
+ $('wfAudienceWrap').classList.toggle('hidden',type==='all');
+ if(type==='department'){
+  $('wfAudienceLabel').textContent='Department';
+  allSelect('wfAudienceValue',workflowDepartments.map(d=>[d.id,d.name]));
+ }else if(type==='employee'){
+  $('wfAudienceLabel').textContent='Employee';
+  allSelect('wfAudienceValue',employees.filter(e=>e.status==='active').map(e=>[e.id,e.name+' ('+e.code+')']));
+ }else allSelect('wfAudienceValue',[]);
+}
+$('wfAudience').onchange=updateWorkflowAudience;
+$('wfCreate').onclick=()=>execute(async()=>{
+ const courseId=$('wfCourse').value;if(!courseId)throw Error('Publish a training course first');
+ const audienceType=$('wfAudience').value,audienceValue=audienceType==='all'?'':$('wfAudienceValue').value;
+ if(audienceType!=='all'&&!audienceValue)throw Error('Choose a department or employee');
+ const name=$('wfName').value.trim();if(!name)throw Error('Give your training workflow a name');
+ const data={name,courseId,audienceType,audienceValue,frequency:$('wfFrequency').value,
+  startDate:$('wfStart').value,dueDays:Number($('wfDueDays').value),enabled:true};
+ const result=await api('/training-workflows/',{method:'POST',data});
+ $('wfName').value='';
+ await loadWorkflowList();
+ const preview=await api('/training-workflows/'+encodeURIComponent(result.id)+'/preview');
+ $('wfPreview').textContent='Workflow created · '+preview.eligible+' eligible employees · '+preview.pending+' new assignments due · '+(preview.dueDate||'Not started');
+ status('Recurring training workflow saved and activated');
+});
+async function loadWorkflowList(){
+ if(!admin)return;
+ trainingWorkflows=await api('/training-workflows/');
+ renderTable('wfList',['Training','Audience','Repeat','Status','Options'],trainingWorkflows.map(w=>{
+  const group=document.createElement('div');group.className='row';
+  const preview=document.createElement('button');preview.className='secondary';preview.textContent='Preview';
+  preview.onclick=()=>execute(async()=>{
+   const result=await api('/training-workflows/'+encodeURIComponent(w.id)+'/preview');
+   $('wfPreview').textContent=w.name+': '+result.eligible+' eligible · '+result.pending+' to assign · Due '+(result.dueDate||'Not started');
+  });
+  const button=document.createElement('button');button.className=w.enabled?'warn':'secondary';button.textContent=w.enabled?'Pause':'Resume';
+  button.onclick=()=>execute(async()=>{
+   await api('/training-workflows/'+encodeURIComponent(w.id),{method:'PATCH',data:{enabled:!w.enabled}});
+   await loadWorkflowList();status(w.enabled?'Workflow paused':'Workflow resumed');
+  });
+  group.append(preview,button);return [w.name+' · '+w.course_title,w.audience_type==='all'?'All staff':w.audience_type+' '+w.audience_value,
+   w.frequency,w.enabled?'Active':'Paused',group];
+ }));
+}
+$('wfRunNow').onclick=()=>execute(async()=>{
+ if(!window.confirm('Create any currently due training assignments from active workflows?'))return;
+ const result=await api('/training-workflows/run-now',{method:'POST',data:{confirm:true}});
+ $('wfPreview').textContent='Created '+result.created+' assignments from '+result.workflows+' active workflows. '+(result.status==='limit-reached'?'Batch limit reached. Rerun to continue.':'');
+ await loadVerification();await loadAnalytics();
+ status(result.created+' new training assignments created; existing completions remain intact');
+});
 
 let orgSettings=null;
 function settingsToForm(config){
