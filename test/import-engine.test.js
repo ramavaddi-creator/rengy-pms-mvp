@@ -22,3 +22,5 @@ test('does not silently accept ambiguous dates or duplicates',()=>{
  const result=check(rows,m);assert.ok(result.errors.some(x=>x.field==='joinDate'));assert.ok(result.errors.some(x=>x.field==='code'));
 });
 test('formats unambiguous dates',()=>{assert.equal(dateValue('24/05/2024').value,'2024-05-24');});
+
+test('rejects invalid ISO dates without throwing',()=>{assert.equal(dateValue('2024-13-01').error,'Invalid date');});

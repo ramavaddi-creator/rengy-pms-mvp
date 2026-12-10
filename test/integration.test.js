@@ -47,8 +47,18 @@ test('supports training catalog, assignments, and governance',async()=>{
  assert.equal(assigned.status,201,JSON.stringify(assigned.data));
  const unauthorized=await http('/training/assignments/'+assigned.data.id+'/progress','PATCH',{progress:100});
  assert.equal(unauthorized.status,403);
+ const assessment=await http('/training/courses/'+course.data.id+'/assessment','POST',{questions:[{question:'Which option is correct?',options:['Incorrect','Correct'],answerIndex:1}],passingPercentage:70});
+ assert.equal(assessment.status,201,JSON.stringify(assessment.data));
+ const visible=await http('/training/courses/'+course.data.id+'/assessment','GET',undefined,staffToken);
+ assert.equal(visible.status,200);assert.equal(visible.data.questions[0].answerIndex,undefined);
+ const answer=await http('/training/assessments/'+assessment.data.id+'/attempt','POST',{answers:[1]},staffToken);
+ assert.equal(answer.status,200,JSON.stringify(answer.data));assert.equal(answer.data.passed,true);
+ const completed=await http('/training/assignments/'+assigned.data.id+'/progress','PATCH',{progress:100},staffToken);
+ assert.equal(completed.status,200);assert.equal(completed.data.status,'submitted');
+ const verified=await http('/training/assignments/'+assigned.data.id+'/verify','POST',{});
+ assert.equal(verified.status,200,JSON.stringify(verified.data));
  const mine=await http('/training/assignments?employeeId='+employee.id,'GET',undefined,staffToken);
- assert.equal(mine.status,200);
+ assert.equal(mine.status,200);assert.equal(mine.data[0].status,'completed');
 });
 test('governed intelligence is paused by default and requires authorization',async()=>{
  if(!server)return;

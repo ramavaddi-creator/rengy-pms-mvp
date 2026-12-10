@@ -59,3 +59,7 @@ Run npm test (Node built-in test runner). The GitHub Actions CI job provisions P
 - Do not use AI to auto-determine salary, promotion, discipline or termination.
 
 See DEMO_GUIDE.md for a client discovery call flow.
+
+## Optional AI field mapping
+
+Use AI_PROVIDER=rules (default), AI_PROVIDER=gemini, AI_PROVIDER=openai, or AI_PROVIDER=external. Configure AI_MODEL and GEMINI_API_KEY or OPENAI_API_KEY for a hosted model; external mode uses AI_MAPPING_ENDPOINT and AI_MAPPING_TOKEN. Limit outbound calls with AI_MAX_MAPPING_CALLS_PER_DAY (default 30). If the provider is unavailable, rules-based heading recognition continues; no employee row values are sent to a mapping model. Confirm model terms, costs, data handling and jurisdiction before enabling.
