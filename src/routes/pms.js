@@ -58,8 +58,25 @@ router.patch('/kpis/:id', async (req, res) => {
   const isManagerOfDept = u.role === 'manager' && await canAccessEmployee(u, kpi.employee_id);
   const isAdmin = u.dept === 'EXEC' || u.isHRAdmin;
   if (!isOwner && !isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'Not authorized' });
-  await pool.query(`UPDATE kpis SET actual=$1 WHERE id=$2`, [actual, req.params.id]);
-  res.json({ ok: true });
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    await client.query('UPDATE kpis SET actual=$1 WHERE id=$2',[Number(actual),req.params.id]);
+    await client.query('INSERT INTO kpi_observations(kpi_id,employee_id,observed_actual,recorded_by,note) VALUES($1,$2,$3,$4,$5)',
+      [kpi.id,kpi.employee_id,Number(actual),req.user.id,String(req.body.note||'').slice(0,1000)]);
+    await client.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+      [req.user.id,'kpi.actual.updated','kpi',String(kpi.id),JSON.stringify({newActual:Number(actual),oldActual:kpi.actual})]);
+    await client.query('COMMIT');
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
+  res.json({ok:true});
+});
+
+router.get('/kpis/:id/history',async(req,res)=>{
+  const k=(await pool.query('SELECT employee_id FROM kpis WHERE id=$1',[req.params.id])).rows[0];
+  if(!k)return res.status(404).json({error:'KPI not found'});
+  if(!await canAccessEmployee(req.user,k.employee_id))return res.status(403).json({error:'Not authorized'});
+  const r=await pool.query('SELECT observed_actual,recorded_at,source,note FROM kpi_observations WHERE kpi_id=$1 ORDER BY recorded_at DESC LIMIT 100',[req.params.id]);
+  res.json(r.rows);
 });
 
 /* ---------------- Ratings ---------------- */

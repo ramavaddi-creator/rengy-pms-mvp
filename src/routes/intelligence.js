@@ -21,9 +21,22 @@ router.get('/manager-brief/:employeeId',async(req,res,next)=>{
   const metrics=(await db.query('SELECT id,title,cycle,unit,target,actual,lower_better FROM kpis WHERE employee_id=$1 ORDER BY cycle DESC,id LIMIT 30',[employee.id])).rows.map(k=>({...k,achievementPercent:percent(k)}));
   const training=(await db.query('SELECT a.course_id,c.title,a.due_date,a.status,a.progress FROM training_assignments a JOIN training_courses c ON c.id=a.course_id WHERE a.employee_id=$1 ORDER BY a.created_at DESC LIMIT 20',[employee.id])).rows;
   const checkins=(await db.query('SELECT month,text,created_at FROM checkins WHERE employee_id=$1 ORDER BY created_at DESC LIMIT 3',[employee.id])).rows;
+  const observations=(await db.query('SELECT kpi_id,observed_actual,recorded_at FROM kpi_observations WHERE employee_id=$1 ORDER BY recorded_at DESC LIMIT 200',[employee.id])).rows;
+  const history=new Map();
+  for(const point of observations){
+    const arr=history.get(point.kpi_id)||[];if(arr.length<5)arr.push(point);history.set(point.kpi_id,arr);
+  }
   const risks=metrics.filter(k=>k.achievementPercent!==null&&k.achievementPercent<75).map(k=>({type:'kpi_below_target',kpi:k.title,cycle:k.cycle,achievementPercent:k.achievementPercent}));
+  for(const k of metrics){
+    const trend=history.get(k.id)||[];
+    if(trend.length<2)continue;
+    const newest=Number(trend[0].observed_actual),older=Number(trend[1].observed_actual);
+    if(older<=0)continue;
+    const change=(newest-older)/older;
+    if((!k.lower_better&&change<=-0.2)||(k.lower_better&&change>=0.2))risks.push({type:'kpi_worsening_trend',kpi:k.title,changePercent:Math.round(change*100),samples:trend.slice(0,2)});
+  }
   for(const a of training)if(a.due_date&&new Date(a.due_date)<new Date()&&a.status!=='completed')risks.push({type:'training_overdue',course:a.title,dueDate:a.due_date});
-  res.json({employee,metrics,training,checkins,risks,suggestions:risks.slice(0,5).map(r=>r.type==='kpi_below_target'?'Review causes and coaching support for '+r.kpi:'Discuss training completion plan for '+r.course),generatedAt:new Date().toISOString(),method:'deterministic evidence-based analysis; not an AI employment decision'});
+  res.json({employee,metrics,training,checkins,risks,suggestions:risks.slice(0,5).map(r=>r.type==='kpi_below_target'?'Review causes and coaching support for '+r.kpi:'Discuss training completion plan for '+r.course),generatedAt:new Date().toISOString(),method:'deterministic evidence-based analysis including KPI observations; not an AI employment decision'});
  }catch(e){next(e);}
 });
 router.get('/settings',requireRole('admin'),async(req,res,next)=>{
