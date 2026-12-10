@@ -1,0 +1,141 @@
+/* Rengy static interactive demo API. Synthetic memory-only data; no remote HR system. */
+(()=>{'use strict';
+const data={
+ employees:[
+ {id:'E0',code:'DEMO-100',name:'Demo Administrator',email:'admin@demo.invalid',dept:'EXEC',role:'ceo',isHRAdmin:true,designation:'Administrator',status:'active'},
+ {id:'E1',code:'DEMO-101',name:'Anita Rao',email:'anita@demo.invalid',dept:'MKT',role:'employee',designation:'Marketing Executive',status:'active',managerId:'E5'},
+ {id:'E2',code:'DEMO-102',name:'Arun Mehta',email:'arun@demo.invalid',dept:'MFG',role:'employee',designation:'Quality Engineer',status:'active',managerId:'E6'},
+ {id:'E3',code:'DEMO-103',name:'Meera Patel',email:'meera@demo.invalid',dept:'OPS',role:'employee',designation:'Operations Associate',status:'active',managerId:'E7'},
+ {id:'E4',code:'DEMO-104',name:'Neha Das',email:'neha@demo.invalid',dept:'MKT',role:'employee',designation:'Digital Marketing',status:'active',managerId:'E5'},
+ {id:'E5',code:'DEMO-105',name:'Vikram Shah',email:'vikram@demo.invalid',dept:'MKT',role:'manager',designation:'Marketing Lead',status:'active'},
+ {id:'E6',code:'DEMO-106',name:'Prakash Verma',email:'prakash@demo.invalid',dept:'MFG',role:'manager',designation:'Production Lead',status:'active'},
+ {id:'E7',code:'DEMO-107',name:'Kavya Singh',email:'kavya@demo.invalid',dept:'OPS',role:'manager',designation:'Operations Lead',status:'active'}
+ ],
+ departments:[{id:'MKT',name:'Marketing'},{id:'MFG',name:'Manufacturing'},{id:'OPS',name:'Operations'}],
+ cycles:[{id:'C3',name:'Q4 FY26',status:'open'}],
+ kpis:[
+ {id:1,employee_id:'E1',title:'Campaign conversion',target:25,actual:22,unit:'%',cycle:'Q4 FY26'},
+ {id:2,employee_id:'E1',title:'Client satisfaction',target:90,actual:93,unit:'%',cycle:'Q4 FY26'},
+ {id:3,employee_id:'E2',title:'Quality inspection compliance',target:96,actual:89,unit:'%',cycle:'Q4 FY26'},
+ {id:4,employee_id:'E2',title:'Safety checks completed',target:100,actual:91,unit:'%',cycle:'Q4 FY26'},
+ {id:5,employee_id:'E3',title:'Dispatch on-time',target:90,actual:72,unit:'%',cycle:'Q4 FY26'},
+ {id:6,employee_id:'E4',title:'Qualified leads',target:50,actual:41,unit:'count',cycle:'Q4 FY26'},
+ {id:7,employee_id:'E5',title:'Campaign delivery',target:95,actual:86,unit:'%',cycle:'Q4 FY26'},
+ {id:8,employee_id:'E6',title:'Production SLA',target:92,actual:83,unit:'%',cycle:'Q4 FY26'},
+ {id:9,employee_id:'E7',title:'Operational readiness',target:95,actual:88,unit:'%',cycle:'Q4 FY26'}],
+ courses:[
+ {id:'C1',title:'Manufacturing: Workplace Safety',category:'Manufacturing',modality:'classroom',duration_minutes:60,status:'published',description:'Synthetic training example: hazard recognition and incident reporting.',created_at:'2026-12-05'},
+ {id:'C2',title:'Marketing: Campaign Measurement',category:'Marketing',modality:'self-paced',duration_minutes:45,status:'published',description:'Synthetic course illustrating performance reporting.',created_at:'2026-12-06'},
+ {id:'C3',title:'Management: Coaching & One-to-Ones',category:'Leadership',modality:'virtual',duration_minutes:40,status:'draft',description:'Synthetic coaching course.',created_at:'2026-12-07'}],
+ lessons:[{id:'L1',course_id:'C1',title:'Safety reporting basics',content:'Identify hazards, follow workplace procedures, and report incidents promptly. Replace with organization-reviewed training materials.',position:1},
+ {id:'L2',course_id:'C2',title:'Marketing measurement fundamentals',content:'Define objectives, measure campaign outcomes and document assumptions.',position:1}],
+ assignments:[{id:'A1',course_id:'C1',employee_id:'E2',assigned_by:'E0',due_date:'2026-12-05',status:'submitted',progress:100,created_at:'2026-12-01'},
+ {id:'A2',course_id:'C2',employee_id:'E1',assigned_by:'E0',due_date:'2026-12-20',status:'in_progress',progress:50,created_at:'2026-12-01'},
+ {id:'A3',course_id:'C1',employee_id:'E6',assigned_by:'E0',due_date:'2026-12-05',status:'assigned',progress:0,created_at:'2026-12-01'}],
+ assessments:[],ratings:[],growth:{},checkins:[],actions:[],imports:new Map(),
+ settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
+ branding:{brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE',website:''}
+};
+let uid=800;
+function id(prefix){return prefix+(++uid);}
+function json(body,status=200){return Promise.resolve(new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}}));}
+const fail=(msg,status=400)=>json({error:msg},status);
+function headers(rows){return [...new Set(rows.flatMap(x=>Object.keys(x)))];}
+const names={
+ code:['empno','empcode','employeecode','employeeid','staffcode','staffid'],
+ name:['name','fullname','staffname','employeename'],
+ email:['email','emailid','emailaddress','workemail'],
+ phone:['mobile','mobilenumber','phone','contactnumber'],
+ department:['division','department','dept','team'],
+ managerName:['reportinghead','manager','managername','supervisor'],
+ joinDate:['doj','dateofjoining','joiningdate'],
+ designation:['designation','title','jobtitle']
+};
+const normalize=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function mapping(rows){const h=headers(rows),map={};for(const [f,words] of Object.entries(names)){const found=h.find(x=>words.includes(normalize(x)));if(found)map[f]=found;}return map;}
+function parseCSV(text){
+ const lines=String(text||'').split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return [];
+ const h=lines[0].split(/,|\t/).map(x=>x.trim());return lines.slice(1).map(line=>{const cols=line.split(/,|\t/);return Object.fromEntries(h.map((k,i)=>[k,(cols[i]||'').trim()]));});
+}
+function parseRows(payload){
+ if(Array.isArray(payload.rows))return payload.rows;
+ if(payload.inputText)return parseCSV(payload.inputText);
+ if(payload.contentBase64){let raw='';try{raw=atob(payload.contentBase64);}catch(e){throw Error('Cannot decode file');}
+ if(raw.slice(0,2)==='PK')throw Error('The public demo accepts CSV only. Full Excel import is available in the private application.');
+ return parseCSV(raw);}
+ throw Error('Please supply employee records');
+}
+function preview(rows,map){const issues=[],sample=[];rows.forEach((row,i)=>{
+ const r={};for(const [f,h] of Object.entries(map))r[f]=row[h]||'';
+ if(!r.name)issues.push({row:i+1,field:'name',message:'Name is required'});
+ if(!r.code&&!r.email&&!r.phone)issues.push({row:i+1,field:'code',message:'Employee code or contact required'});
+ sample.push(r);
+});return {issues,sample,ready:rows.length-new Set(issues.map(x=>x.row)).size};}
+function urlPath(url){const u=new URL(String(url),location.href);return u.pathname.slice(u.pathname.indexOf('/api/')+4).replace(/\/$/,'')||'/';}
+window.fetch=(original=>async(url,opts={})=>{
+ const uri=String(url);if(!new URL(uri,location.href).pathname.startsWith('/api/'))return original(url,opts);
+ const path=urlPath(uri),method=(opts.method||'GET').toUpperCase(),p=opts.body?JSON.parse(opts.body):{};
+ try{
+ if(path==='/auth/login-password'&&method==='POST')return json({token:'SYNTHETIC-DEMO-ONLY',employee:{id:'E0',name:'Demo Administrator',role:'ceo',isHRAdmin:true,dept:'EXEC'}});
+ if(path==='/health')return json({ok:true,mode:'synthetic-public-demo'});
+ if(path==='/employees')return json(data.employees);
+ if(path==='/branding'&&method==='GET')return json(data.branding);
+ if(path==='/branding'&&method==='PUT'){data.branding={...p};return json(data.branding);}
+ if(path==='/branding/reset'&&method==='POST'){data.branding={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE',website:''};return json(data.branding);}
+ if(path==='/branding/inspect')return fail('Public static demo cannot inspect websites. Use manual colors here; website analysis works in the private PMS deployment.',422);
+ if(path==='/intelligence/overview')return json({employees:{total:data.employees.length,active:data.employees.length},training:{
+ assigned:data.assignments.length,completed:data.assignments.filter(a=>a.status==='completed').length,overdue:data.assignments.filter(a=>a.status!=='completed'&&a.due_date<'2026-12-11').length},
+ departments:data.departments.map(x=>({department:x.name,employees:data.employees.filter(e=>e.dept===x.id).length})),asOf:'2026-12-11',source:'fictional sample dataset'});
+ if(path==='/import/preview'&&method==='POST'){
+  const rows=parseRows(p),map={...mapping(rows),...(p.mapping||{})},report=preview(rows,map),batchId=id('B');
+  data.imports.set(batchId,{rows,map,sourceName:p.sourceName||'demo'});
+  return json({batchId,rows:rows.length,headers:headers(rows),mapping:map,source:'demo-rules',ready:report.ready,errors:report.issues,warnings:[],sample:report.sample.slice(0,8)});
+ }
+ const com=path.match(/^\/import\/([^/]+)\/commit$/);if(com&&method==='POST'){
+  const batch=data.imports.get(com[1]);if(!batch)return fail('Batch not found',404);
+  const rows=batch.rows.map(r=>({...r}));for(const fix of p.corrections||[])Object.assign(rows[fix.index],fix.values);
+  const map={...batch.map,...(p.mapping||{})},review=preview(rows,map);if(review.issues.length)return fail('Resolve missing employee data first',422);
+  let created=0,updated=0;for(const r of review.sample){let e=data.employees.find(x=>x.code===r.code&&r.code);if(e){Object.assign(e,{name:r.name});updated++;}else{data.employees.push({id:id('E'),code:r.code||id('DEMO-'),name:r.name,dept:r.department||'OPS',role:'employee',isHRAdmin:false,email:r.email||'',status:'active'});created++;}}
+  data.imports.delete(com[1]);return json({ok:true,created,updated,unresolvedManagers:[],importBatchId:com[1]});}
+ if(path==='/training/courses'&&method==='GET')return json(data.courses);
+ if(path==='/training/courses'&&method==='POST'){const c={...p,id:id('C'),status:'draft',created_at:'2026-12-11'};data.courses.unshift(c);return json(c,201);}
+ if(path==='/training/demo-templates')return json([{title:'Manufacturing: Quality & Safety',category:'Manufacturing',modality:'classroom',durationMinutes:60},{title:'Marketing: Client Communication',category:'Marketing',modality:'self-paced',durationMinutes:45}]);
+ const course=path.match(/^\/training\/courses\/([^/]+)$/);
+ if(course){const c=data.courses.find(x=>x.id===course[1]);if(!c)return fail('Course unavailable',404);
+  if(method==='GET')return json({...c,modules:data.lessons.filter(x=>x.course_id===c.id)});
+  if(method==='PATCH'){Object.assign(c,p);return json(c);}
+ }
+ const lesson=path.match(/^\/training\/courses\/([^/]+)\/modules$/);
+ if(lesson&&method==='POST'){const m={...p,id:id('L'),course_id:lesson[1]};data.lessons.push(m);return json(m,201);}
+ if(path==='/training/analytics'){return json({total:data.assignments.length,completed:data.assignments.filter(a=>a.status==='completed').length,overdue:data.assignments.filter(a=>a.status!=='completed'&&a.due_date<'2026-12-11').length,pending_verification:data.assignments.filter(a=>a.status==='submitted').length});}
+ if(path==='/training/all-assignments')return json(data.assignments.map(a=>({...a,employee_name:data.employees.find(e=>e.id===a.employee_id)?.name,course_title:data.courses.find(c=>c.id===a.course_id)?.title})));
+ if(path.startsWith('/training/assignments')&&method==='GET')return json(data.assignments.filter(x=>x.employee_id==='E0').map(a=>({...a,title:data.courses.find(c=>c.id===a.course_id)?.title})));
+ if(path==='/training/assignments'&&method==='POST'){const a={id:id('A'),course_id:p.courseId,employee_id:p.employeeId,assigned_by:'E0',due_date:p.dueDate,status:'assigned',progress:0};data.assignments.push(a);return json(a,201);}
+ const verify=path.match(/^\/training\/assignments\/([^/]+)\/verify$/);
+ if(verify&&method==='POST'){const a=data.assignments.find(x=>x.id===verify[1]);if(!a)return fail('Not found',404);if(a.status!=='submitted')return fail('Employee must submit first',409);a.status='completed';return json({ok:true,status:'completed'});}
+ if(path.startsWith('/kpis?')){const eid=new URL(uri,location.href).searchParams.get('employeeId')||'E0';return json(data.kpis.filter(k=>k.employee_id===eid));}
+ if(path==='/cycles')return json(data.cycles);
+ if(path.startsWith('/ratings?')){const eid=new URL(uri,location.href).searchParams.get('employeeId');return json(data.ratings.filter(x=>x.employee_id===eid));}
+ if(path.startsWith('/growth-plans/')){const id=path.split('/')[2];if(method==='GET')return json(data.growth[id]||{goals:'',skills:''});if(method==='PUT'){data.growth[id]=p;return json({ok:true});}}
+ if(path==='/checkins'&&method==='POST'){data.checkins.push(p);return json({ok:true});}
+ if(path==='/ratings/self'&&method==='POST'){data.ratings.push({...p,employee_id:'E0',status:'awaiting-manager'});return json({ok:true});}
+ const manager=path.match(/^\/ratings\/manager\/([^/]+)$/);
+ if(manager&&method==='POST'){const e=data.ratings.find(x=>x.employee_id===manager[1]&&x.cycle===p.cycle);if(!e)return fail('Self-review is required first',404);Object.assign(e,{manager_score:p.managerScore,final_score:p.managerScore,status:'completed'});return json({ok:true});}
+ if(path==='/kpis/submissions')return json([]);
+ if(path==='/intelligence/settings'&&method==='GET')return json(data.settings);
+ if(path==='/intelligence/settings'&&method==='PUT'){data.settings={...data.settings,enabled:p.enabled};return json(data.settings);}
+ if(path==='/intelligence/actions')return json(data.actions.filter(x=>x.status==='proposed'));
+ if(path==='/intelligence/scan'&&method==='POST'){
+  if(!data.settings.enabled)return fail('Automation paused',409);
+  const n=data.actions.length;data.actions=[...data.actions,{id:id('ACTION'),action_type:'followup_training',employee_id:'E2',evidence:{course:'Workplace Safety',status:'submitted'},status:'proposed'}];
+  return json({found:1,inserted:data.actions.length-n});}
+ const action=path.match(/^\/intelligence\/actions\/([^/]+)\/review$/);
+ if(action&&method==='POST'){const a=data.actions.find(x=>x.id===action[1]);if(a)a.status=p.decision;return json({id:action[1],status:p.decision});}
+ const brief=path.match(/^\/intelligence\/manager-brief\/([^/]+)$/);
+ if(brief){const e=data.employees.find(x=>x.id===brief[1]);if(!e)return fail('Employee not found',404);
+  const k=data.kpis.filter(x=>x.employee_id===e.id),risks=k.filter(x=>x.actual/x.target<.8).map(x=>({type:'kpi_below_target',kpi:x.title,achievementPercent:Math.round(x.actual/x.target*100)}));
+  return json({employee:e,metrics:k,training:[],checkins:[],risks,suggestions:risks.map(x=>'Discuss obstacles affecting '+x.kpi)});}
+ return fail('Feature not simulated in public demo. Available in the connected PMS application.',404);
+ }catch(e){return fail(e.message||'Demo action could not be completed',422);}
+})(window.fetch.bind(window));
+})();
