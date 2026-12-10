@@ -134,8 +134,16 @@ router.get('/ratings', async (req, res) => {
 router.post('/ratings/self', async (req, res) => {
   const { cycle, selfScore, selfNotes } = req.body;
   if (!cycle || !Number.isFinite(Number(selfScore)) || Number(selfScore) < 1 || Number(selfScore) > 5) return res.status(400).json({ error: 'Valid cycle and self-score (1..5) required' });
+  if(!await activeCycle() || await activeCycle()!==cycle)return res.status(409).json({error:'Self-reviews require the active open cycle'});
+  const prior=(await pool.query('SELECT status FROM ratings WHERE employee_id=$1 AND cycle=$2',[req.user.id,cycle])).rows[0];
+  if(prior&&prior.status==='completed')return res.status(409).json({error:'Completed reviews are locked'});
   const rows = (await pool.query('SELECT target,actual,weight,lower_better FROM kpis WHERE employee_id=$1 AND cycle=$2', [req.user.id, cycle])).rows;
-  const kpiAchievement = rows.length ? Math.round(rows.reduce((sum,k) => sum + Number(k.weight) * Math.min(1.5, k.lower_better ? Number(k.target) / Math.max(0.01,Number(k.actual)) : Number(k.actual) / Math.max(0.01,Number(k.target))), 0)) : null;
+  const totalWeight=rows.reduce((sum,k)=>sum+Math.max(0,Number(k.weight)||0),0);
+  const kpiAchievement=totalWeight>0?Math.round(100*rows.reduce((sum,k)=>{
+   const target=Number(k.target),actual=Number(k.actual);
+   if(target<=0||!Number.isFinite(actual))return sum;
+   return sum+(Number(k.weight)||0)*Math.min(1.5,k.lower_better?target/Math.max(.01,actual):actual/target);
+  },0)/totalWeight):null;
   await pool.query(
     `INSERT INTO ratings (employee_id, cycle, kpi_achievement, self_score, self_notes, status, submitted_self_at)
      VALUES ($1,$2,$3,$4,$5,'awaiting-manager', now())
@@ -148,8 +156,10 @@ router.post('/ratings/manager/:employeeId', requireRole('manager', 'admin'), asy
   const { cycle, managerScore, managerNotes } = req.body;
   if (!await canAccessEmployee(req.user, req.params.employeeId) || req.params.employeeId === req.user.id) return res.status(403).json({ error: 'Not a direct report' });
   if (!Number.isFinite(Number(managerScore)) || Number(managerScore)<1 || Number(managerScore)>5) return res.status(400).json({ error: 'Manager score must be 1..5' });
-  const existing = (await pool.query(`SELECT * FROM ratings WHERE employee_id=$1 AND cycle=$2`, [req.params.employeeId, cycle])).rows[0];
+  if(!cycle||await activeCycle()!==cycle)return res.status(409).json({error:'Manager review requires the active open cycle'});
+  const existing = (await pool.query('SELECT * FROM ratings WHERE employee_id=$1 AND cycle=$2',[req.params.employeeId,cycle])).rows[0];
   if (!existing) return res.status(404).json({ error: 'No self-assessment on file yet' });
+  if(existing.status!=='awaiting-manager')return res.status(409).json({error:'Review is already completed or not awaiting manager'});
   const final = Math.round((Number(existing.self_score) * 0.4 + Number(managerScore) * 0.6) * 10) / 10;
   await pool.query(
     `UPDATE ratings SET manager_score=$1, manager_notes=$2, final_score=$3, status='completed', submitted_manager_at=now()
@@ -160,6 +170,9 @@ router.post('/ratings/manager/:employeeId', requireRole('manager', 'admin'), asy
 });
 router.post('/ratings/calibrate/:employeeId', requireRole('admin'), async (req, res) => {
   const { cycle, calibratedScore } = req.body;
+  if(!Number.isFinite(Number(calibratedScore))||Number(calibratedScore)<1||Number(calibratedScore)>5)return res.status(400).json({error:'Calibration score must be 1–5'});
+  const existing=(await pool.query('SELECT status FROM ratings WHERE employee_id=$1 AND cycle=$2',[req.params.employeeId,cycle])).rows[0];
+  if(!existing||existing.status!=='completed')return res.status(409).json({error:'Only completed reviews can be calibrated'});
   await pool.query(
     `UPDATE ratings SET calibrated_score=$1, calibrated_by=$2 WHERE employee_id=$3 AND cycle=$4`,
     [calibratedScore, req.user.name, req.params.employeeId, cycle]
@@ -181,6 +194,8 @@ router.get('/recognition', async (req, res) => {
 });
 router.post('/recognition', requireRole('manager','admin'), async (req, res) => {
   const { employeeId, type, title, message, fileName, fileData } = req.body;
+  if(fileData&&String(fileData).length>250000)return res.status(413).json({error:'Legacy recognition attachment limit is 180 KB. Use a private document store.'});
+  if(!['kudos','appreciation','certification','badge'].includes(type)||String(title||'').trim().length<3)return res.status(400).json({error:'Invalid recognition entry'});
   if (!await canAccessEmployee(req.user, employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(
     `INSERT INTO recognition (employee_id, type, title, message, issued_by, file_name, file_data)
@@ -199,6 +214,11 @@ router.get('/checkins', async (req, res) => {
 });
 router.post('/checkins', async (req, res) => {
   const { month, text, kpiId } = req.body;
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month||'')))return res.status(400).json({error:'Use YYYY-MM month'});
+  if(kpiId){
+   const owns=(await pool.query('SELECT 1 FROM kpis WHERE id=$1 AND employee_id=$2',[kpiId,req.user.id])).rowCount;
+   if(!owns)return res.status(403).json({error:'KPI does not belong to employee'});
+  }
   await pool.query(`INSERT INTO checkins (employee_id, kpi_id, month, text) VALUES ($1,$2,$3,$4)`, [req.user.id, kpiId || null, month, text]);
   res.json({ ok: true });
 });
@@ -252,6 +272,7 @@ router.get('/cycles', async (req, res) => {
 });
 router.post('/cycles', requireRole('admin'), async (req, res) => {
   const { name, start, end } = req.body;
+  if(!name||String(name).trim().length<4||!/^\d{4}-\d{2}-\d{2}$/.test(String(start||''))||!/^\d{4}-\d{2}-\d{2}$/.test(String(end||''))||start>end)return res.status(400).json({error:'Valid cycle name and ordered ISO dates required'});
   const id = 'C' + Date.now();
   await pool.query(`INSERT INTO cycles (id, name, status, start_date, end_date) VALUES ($1,$2,'planned',$3,$4)`, [id, name, start || null, end || null]);
   res.json({ id, name });
@@ -260,9 +281,14 @@ router.post('/cycles', requireRole('admin'), async (req, res) => {
 router.patch('/cycles/:id/status', requireRole('admin'), async (req,res) => {
   const status = req.body.status;
   if (!['planned','open','closed'].includes(status)) return res.status(400).json({error:'Invalid cycle status'});
-  const r = await pool.query('UPDATE cycles SET status=$1 WHERE id=$2 RETURNING *',[status,req.params.id]);
-  if (!r.rowCount) return res.status(404).json({error:'Cycle not found'});
-  res.json(r.rows[0]);
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   if(status==='open')await client.query("UPDATE cycles SET status='closed' WHERE status='open' AND id<>$1",[req.params.id]);
+   const r=await client.query('UPDATE cycles SET status=$1 WHERE id=$2 RETURNING *',[status,req.params.id]);
+   if(!r.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'Cycle not found'});}
+   await client.query('COMMIT');res.json(r.rows[0]);
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
 });
 
 /* ---------------- Reports (CSV export) ---------------- */
