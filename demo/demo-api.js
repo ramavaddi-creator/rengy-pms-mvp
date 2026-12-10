@@ -37,6 +37,7 @@ const data={
  {id:'A3',course_id:'C1',employee_id:'E6',assigned_by:'E0',due_date:'2026-12-05',status:'assigned',progress:0,created_at:'2026-12-01'}],
  assessments:[],ratings:[],growth:{},checkins:[],actions:[],imports:new Map(),
  settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
+ aiConsented:false,incidents:[{id:'I1',category:'training_worker',severity:'warning',description:'Example: Recurrence monitor paused in a fictional environment',event_count:1,status:'open',suggested_fix:'Verify worker configuration and review application logs. No changes are made in this demo.'}],
  organizationSettings:{companyName:'Your organization',industry:'',website:'',contactEmail:'',contactPhone:'',address:'',timezone:'Asia/Kolkata',fiscalStartMonth:4,employeeFields:[],performance:{cycleFrequency:'quarterly',reviewNoticeDays:14},training:{defaultDueDays:14,autoAssignEnabled:false}},
  trainingWorkflows:[],
  goals:[{id:'G1',title:'Improve factory quality',level:'organization',cycle:'Q4 FY26',status:'approved',department_id:null,employee_id:null,weight:100},
@@ -168,6 +169,34 @@ window.fetch=(original=>async(url,opts={})=>{
   const c={id:id('LC'),assignment_id:learningCheck[1],phase:p.phase,score:p.score,evidence_note:p.evidenceNote,selfReported:true};
   data.learningChecks.push(c);return json(c,201);
  }
+if(path==='/agent/consent'&&method==='GET')return json({consented:data.aiConsented,externalModelEnabled:false,updatedAt:null});
+ if(path==='/agent/consent'&&method==='PUT'){data.aiConsented=p.consented===true;return json({consented:data.aiConsented,externalModelEnabled:false});}
+ const coach=path.match(/^\/agent\/coach\/([^/]+)$/);
+ if(coach){
+  const query=new URL(uri,location.href).searchParams,previous=query.get('previous'),current=query.get('current');
+  if(!previous||!current||previous===current)return fail('Select different periods');
+  const old=data.kpis.filter(k=>k.employee_id===coach[1]&&k.cycle===previous);
+  const next=data.kpis.filter(k=>k.employee_id===coach[1]&&k.cycle===current);
+  const deltas=next.map(k=>{const o=old.find(x=>x.title===k.title&&x.unit===k.unit);return o&&o.target&&k.target?Math.round(100*k.actual/k.target)-Math.round(100*o.actual/o.target):null;}).filter(v=>v!==null);
+  const tasks=data.outcomeTasks.filter(t=>t.employee_id===coach[1]&&t.status==='verified');
+  const declines=deltas.filter(v=>v<=-10).length;
+  return json({source:'deterministic-rules',confidence:deltas.length>=2&&tasks.length?'moderate':'thin',
+   modelUsed:false,employeeConsented:data.aiConsented,requiresManagerApproval:true,
+   summary:{matchedKpis:deltas.length,decliningKpis:declines,improvingKpis:deltas.filter(v=>v>=10).length,
+    verifiedTaskCount:tasks.length,outstandingEvidence:data.evidence.filter(e=>e.employee_id===coach[1]&&e.status==='proposed').length},
+   recommendations:declines?[{type:'review_measurements',action:'Validate KPI measurement definitions and review the changing results with the reporting manager.'}]:
+     [{type:'verified_task_measurement',action:'Compare workplace task baseline and follow-up results; repeat the measurement next quarter.'}],
+   policy:'Synthetic rules only. This public demo does not call a model or read official company emails.'});
+ }
+ if(path==='/ops/health')return json({database:'healthy',checkedAt:'2026-12-11',mode:'synthetic-public-demo'});
+ if(path==='/ops/incidents'&&method==='GET')return json(data.incidents.filter(x=>x.status==='open'));
+ const incidentAck=path.match(/^\/ops\/incidents\/([^/]+)\/acknowledge$/);
+ if(incidentAck&&method==='POST'){
+  const entry=data.incidents.find(i=>i.id===incidentAck[1]);if(!entry)return fail('Incident not found',404);
+  entry.status='acknowledged';return json({ok:true});
+ }
+ const incidentRecheck=path.match(/^\/ops\/incidents\/([^/]+)\/recheck$/);
+ if(incidentRecheck&&method==='POST')return fail('Safe infrastructure repair cannot run in a static demo. Inspect the private PMS deployment.',422);
 if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
  if(path==='/employees/org-chart')return json({nodes:data.employees.map(e=>({id:e.id,name:e.name,manager_id:e.managerId||null,dept_id:e.dept,role:e.role})),scope:'organization'});
  if(path==='/goals'&&method==='GET'){
