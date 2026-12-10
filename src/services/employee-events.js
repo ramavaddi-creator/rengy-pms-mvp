@@ -12,7 +12,7 @@ async function emit(client,employeeId,type,reference,day=null){
 async function populateUpcomingCertifications(client,today){
  await client.query([
   'INSERT INTO employee_events(id,employee_id,event_type,occurred_on,reference_id)',
-  "SELECT 'cert-'+c.id,c.employee_id,'certification_expiring',",
+  "SELECT ('cert-'||c.id),c.employee_id,'certification_expiring',",
   "(c.expires_at::date - INTERVAL '30 days')::date,c.id",
   'FROM employee_certifications c JOIN employees e ON e.id=c.employee_id',
   "WHERE e.status='active' AND c.expires_at IS NOT NULL",
