@@ -11,7 +11,7 @@ function validation(v){
  const startDate=engine.isoDate(v.startDate);
  const dueDays=Number(v.dueDays??14);
  if(name.length<3||!courseId)throw Error('Workflow name and published course are required');
- if(!['once','monthly','quarterly','semiannual','annual'].includes(frequency))throw Error('Invalid repetition frequency');
+ if(!['once','daily','weekly','fortnightly','monthly','quarterly','semiannual','annual'].includes(frequency))throw Error('Invalid repetition frequency');
  if(!['all','department','employee'].includes(audienceType))throw Error('Invalid target audience');
  if(audienceType!=='all'&&!audienceValue)throw Error('Select an audience');
  if(!Number.isInteger(dueDays)||dueDays<0||dueDays>365)throw Error('Due days must be 0–365');

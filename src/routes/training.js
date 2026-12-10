@@ -19,9 +19,11 @@ router.post('/courses',requireRole('admin'),async(req,res,next)=>{
   if(!['self-paced','classroom','virtual','blended'].includes(modality))return res.status(400).json({error:'Invalid modality'});
   const duration=Number(req.body.durationMinutes||0);
   if(!Number.isInteger(duration)||duration<0||duration>100000)return res.status(400).json({error:'Invalid duration'});
+  const certificateValidDays=Number(req.body.certificateValidDays??0);
+  if(!Number.isInteger(certificateValidDays)||certificateValidDays<0||certificateValidDays>3650)return res.status(400).json({error:'Certificate validity must be 0–3650 days'});
   const id=uuid();
-  await db.query('INSERT INTO training_courses(id,title,description,category,modality,duration_minutes,required,status,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-   [id,title,clean(req.body.description,5000),clean(req.body.category)||'General',modality,duration,Boolean(req.body.required),'draft',req.user.id]);
+  await db.query('INSERT INTO training_courses(id,title,description,category,modality,duration_minutes,required,status,created_by,certificate_valid_days) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+   [id,title,clean(req.body.description,5000),clean(req.body.category)||'General',modality,duration,Boolean(req.body.required),'draft',req.user.id,certificateValidDays]);
   await audit(req.user.id,'training.course.create','training_course',id,{title});
   res.status(201).json({id,title,status:'draft'});
  }catch(e){next(e);}
@@ -39,10 +41,17 @@ router.patch('/courses/:id',requireRole('admin'),async(req,res,next)=>{
 router.post('/courses/:id/modules',requireRole('admin'),async(req,res,next)=>{
  try{
   const title=clean(req.body.title),url=clean(req.body.resourceUrl,2000);
-  if(!title||!validUrl(url))return res.status(400).json({error:'Title and valid HTTP(S) URL required'});
+  const kind=clean(req.body.mediaType,20)||'text',transcript=clean(req.body.transcript,12000),
+   captionUrl=clean(req.body.captionUrl,2000),durationSeconds=Number(req.body.durationSeconds||0);
+  if(!title||!['text','video','audio','document','image'].includes(kind)||!validUrl(url)||!validUrl(captionUrl))
+    return res.status(400).json({error:'Valid title, media type and HTTP(S) resource URL required'});
+  if(kind!=='text'&&!url)return res.status(400).json({error:'An HTTPS hosted resource is required for media lessons'});
+  if((url||captionUrl)&&(![url,captionUrl].filter(Boolean).every(x=>x.startsWith('https://')&&!new URL(x).username&&!new URL(x).password)))
+    return res.status(400).json({error:'Media must use HTTPS without embedded credentials'});
+  if(!Number.isInteger(durationSeconds)||durationSeconds<0||durationSeconds>86400)return res.status(400).json({error:'Invalid media duration'});
   const id=uuid();
-  const r=await db.query('INSERT INTO training_modules(id,course_id,title,content,resource_url,position) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-   [id,req.params.id,title,clean(req.body.content,10000),url||null,Number(req.body.position)||0]);
+  const r=await db.query('INSERT INTO training_modules(id,course_id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
+   [id,req.params.id,title,clean(req.body.content,10000),url||null,Number(req.body.position)||0,kind,transcript,captionUrl||null,durationSeconds]);
   res.status(201).json(r.rows[0]);
  }catch(e){if(e.code==='23503')return res.status(404).json({error:'Course not found'});next(e);}
 });
@@ -50,7 +59,7 @@ router.get('/courses/:id',async(req,res,next)=>{
  try{
   const r=await db.query('SELECT * FROM training_courses WHERE id=$1',[req.params.id]);
   if(!r.rowCount||(r.rows[0].status!=='published'&&!isAdmin(req.user)))return res.status(404).json({error:'Course not found'});
-  const modules=(await db.query('SELECT id,title,content,resource_url,position FROM training_modules WHERE course_id=$1 ORDER BY position,id',[req.params.id])).rows;
+  const modules=(await db.query('SELECT id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds,version FROM training_modules WHERE course_id=$1 ORDER BY position,id',[req.params.id])).rows;
   res.json({...r.rows[0],modules});
  }catch(e){next(e);}
 });
@@ -64,6 +73,11 @@ router.post('/assignments',requireRole('manager','admin'),async(req,res,next)=>{
   if(!course||course.status!=='published')return res.status(400).json({error:'Course must be published'});
   const due=clean(req.body.dueDate)||null;
   if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))return res.status(400).json({error:'Use YYYY-MM-DD'});
+  const prereqs=(await db.query('SELECT requires_course_id FROM training_course_prerequisites WHERE course_id=$1',[courseId])).rows;
+  for(const prereq of prereqs){
+   const met=(await db.query("SELECT 1 FROM training_assignments WHERE employee_id=$1 AND course_id=$2 AND status='completed' LIMIT 1",[employeeId,prereq.requires_course_id])).rowCount>0;
+   if(!met)return res.status(409).json({error:'Required prerequisite course not yet completed'});
+  }
   const id=uuid();
   const r=await db.query('INSERT INTO training_assignments(id,course_id,employee_id,assigned_by,due_date) VALUES($1,$2,$3,$4,$5) ON CONFLICT(course_id,employee_id,period_key) DO NOTHING RETURNING *',
    [id,courseId,employeeId,req.user.id,due]);
@@ -122,7 +136,18 @@ router.post('/assignments/:id/verify',requireRole('manager','admin'),async(req,r
    const passed=(await db.query('SELECT 1 FROM training_attempts WHERE assessment_id=$1 AND employee_id=$2 AND assignment_id=$3 AND passed=true LIMIT 1',[assessment.id,r.employee_id,r.id])).rowCount>0;
    if(!passed)return res.status(409).json({error:'Passing assessment required'});
   }
-  await db.query("UPDATE training_assignments SET status='completed',completed_at=now(),manager_verified_at=now() WHERE id=$1",[r.id]);
+  const client=await db.connect();
+  try{
+   await client.query('BEGIN');
+   const updated=await client.query("UPDATE training_assignments SET status='completed',completed_at=now(),manager_verified_at=now() WHERE id=$1 AND status='submitted' RETURNING id",[r.id]);
+   if(!updated.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'Completion already reviewed'});}
+   const course=(await client.query('SELECT certificate_valid_days FROM training_courses WHERE id=$1',[r.course_id])).rows[0];
+   if(course&&course.certificate_valid_days>0){
+    await client.query("INSERT INTO employee_certifications(id,employee_id,course_id,assignment_id,expires_at,verified_by) VALUES($1,$2,$3,$4,now()+($5::int * interval '1 day'),$6) ON CONFLICT(assignment_id) DO NOTHING",
+     [uuid(),r.employee_id,r.course_id,r.id,course.certificate_valid_days,req.user.id]);
+   }
+   await client.query('COMMIT');
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
   await audit(req.user.id,'training.verify','training_assignment',r.id,{employeeId:r.employee_id});
   res.json({ok:true,status:'completed'});
  }catch(e){next(e);}
@@ -178,4 +203,47 @@ router.get('/demo-templates',requireRole('admin'),(req,res)=>{
   {title:'Management: Coaching & One-to-Ones',category:'Leadership',modality:'blended',durationMinutes:45,description:'Starter template for feedback, expectations and measurable follow-ups.'}
  ]);
 });
+router.post('/courses/:id/prerequisites',requireRole('admin'),async(req,res,next)=>{
+ try{
+  const required=clean(req.body.requiredCourseId,80);
+  if(!required||required===req.params.id)return res.status(400).json({error:'Select a different prerequisite course'});
+  const exists=(await db.query('SELECT id FROM training_courses WHERE id=ANY($1::text[])',[[req.params.id,required]])).rowCount;
+  if(exists!==2)return res.status(404).json({error:'Course or prerequisite not found'});
+  const r=await db.query('INSERT INTO training_course_prerequisites(course_id,requires_course_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING *',[req.params.id,required]);
+  res.status(r.rowCount?201:409).json(r.rows[0]||{error:'Prerequisite already registered'});
+ }catch(e){next(e);}
+});
+router.get('/assignments/:id/learning-events',async(req,res,next)=>{
+ try{
+  const a=(await db.query('SELECT employee_id FROM training_assignments WHERE id=$1',[req.params.id])).rows[0];
+  if(!a)return res.status(404).json({error:'Assignment not found'});
+  if(!await canAccessEmployee(req.user,a.employee_id))return res.status(403).json({error:'Not authorized'});
+  const r=await db.query('SELECT module_id,event_type,occurred_at FROM training_progress_events WHERE assignment_id=$1 ORDER BY occurred_at DESC',[req.params.id]);
+  res.json({events:r.rows,note:'Learner interactions are self-reported; playback is not proof of competence'});
+ }catch(e){next(e);}
+});
+router.post('/assignments/:id/modules/:moduleId/event',async(req,res,next)=>{
+ try{
+  const a=(await db.query('SELECT * FROM training_assignments WHERE id=$1',[req.params.id])).rows[0];
+  if(!a)return res.status(404).json({error:'Assignment not found'});
+  if(a.employee_id!==req.user.id)return res.status(403).json({error:'Only the assigned learner can report lesson progress'});
+  const exists=(await db.query('SELECT 1 FROM training_modules WHERE id=$1 AND course_id=$2',[req.params.moduleId,a.course_id])).rowCount;
+  if(!exists)return res.status(422).json({error:'Lesson does not belong to assigned course'});
+  if(!['opened','self_reported_complete'].includes(req.body.eventType))
+   return res.status(400).json({error:'Invalid lesson event'});
+  const id=uuid();
+  await db.query('INSERT INTO training_progress_events(id,assignment_id,module_id,reported_by,event_type) VALUES($1,$2,$3,$4,$5) ON CONFLICT(assignment_id,module_id,event_type) DO NOTHING',
+   [id,a.id,req.params.moduleId,req.user.id,req.body.eventType]);
+  res.json({ok:true,selfReported:true,verified:false});
+ }catch(e){next(e);}
+});
+router.get('/certifications',async(req,res,next)=>{
+ try{
+  const employeeId=clean(req.query.employeeId)||req.user.id;
+  if(!await canAccessEmployee(req.user,employeeId))return res.status(403).json({error:'Not authorized'});
+  const r=await db.query('SELECT e.id,e.course_id,e.issued_at,e.expires_at,c.title AS course_title FROM employee_certifications e JOIN training_courses c ON c.id=e.course_id WHERE e.employee_id=$1 ORDER BY e.issued_at DESC LIMIT 300',[employeeId]);
+  res.json(r.rows);
+ }catch(e){next(e);}
+});
+
 module.exports=router;

@@ -1,5 +1,5 @@
 const crypto=require('node:crypto'),db=require('../db/pool');
-const FREQ={once:0,monthly:1,quarterly:3,semiannual:6,annual:12};
+const FREQ={once:0,daily:-1,weekly:-7,fortnightly:-14,monthly:1,quarterly:3,semiannual:6,annual:12};
 function isoDate(value){
  const str=value instanceof Date?value.toISOString().slice(0,10):String(value||'').slice(0,10);
  const date=new Date(str+'T00:00:00.000Z');
@@ -18,6 +18,10 @@ function cycleDate(start,frequency,today=new Date().toISOString().slice(0,10)){
  if(now<base)return null;
  if(frequency==='once')return base;
  const step=FREQ[frequency];if(!step)throw Error('Unsupported schedule');
+ if(step<0){
+  const period=Math.abs(step),days=Math.floor((new Date(now+'T00:00:00Z')-new Date(base+'T00:00:00Z'))/86400000);
+  return withDays(base,Math.floor(days/period)*period);
+ }
  const startYear=Number(base.slice(0,4)),startMonth=Number(base.slice(5,7));
  const nowYear=Number(now.slice(0,4)),nowMonth=Number(now.slice(5,7));
  let index=Math.floor(((nowYear-startYear)*12+(nowMonth-startMonth))/step);
