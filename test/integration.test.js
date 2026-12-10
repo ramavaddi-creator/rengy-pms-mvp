@@ -140,3 +140,22 @@ test('repeating training does not duplicate employee assignments',async()=>{
  const pause=await http('/training-workflows/'+w.data.id,'PATCH',{enabled:false});
  assert.equal(pause.status,200);assert.equal(pause.data.enabled,false);
 });
+
+test('manager sees only direct reports in training review queue',async()=>{
+ if(!server)return;
+ const all=(await http('/employees')).data;
+ const target=all.find(x=>x.role==='employee'&&x.managerId);
+ assert.ok(target,'Sample employee has a manager');
+ const manager=all.find(x=>x.id===target.managerId);
+ assert.ok(manager);
+ const login=await http('/auth/login-password','POST',{email:manager.email,password:process.env.SEED_DEMO_PASSWORD},null);
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ const scoped=await http('/training/team-assignments','GET',undefined,login.data.token);
+ assert.equal(scoped.status,200,JSON.stringify(scoped.data));
+ assert.ok(scoped.data.every(a=>all.some(e=>e.id===a.employee_id&&e.managerId===manager.id)));
+ const denied=await http('/training/team-assignments','GET',undefined,staffToken);
+ assert.equal(denied.status,403);
+ const company=await http('/settings/company','GET',undefined,staffToken);
+ assert.equal(company.status,200);
+ assert.equal(company.data.companyName,'Example Manufacturing Co');
+});

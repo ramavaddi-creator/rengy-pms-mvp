@@ -1,4 +1,4 @@
-name: Publish interactive Rengy demo
+name: Publish interactive PMS demo
 on:
   push:
     branches: [feature/ai-smart-import-training-pms]

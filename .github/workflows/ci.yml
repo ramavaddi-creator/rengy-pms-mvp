@@ -1,4 +1,4 @@
-name: Rengy PMS safety and API tests
+name: PMS performance & learning CI
 on:
   push:
     branches: [main, feature/ai-smart-import-training-pms]

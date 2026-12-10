@@ -249,15 +249,15 @@ tr:hover td{background:#FBFCFD}
 <details class="advanced"><summary>Performance management defaults</summary><div class="grid">
 <div><label>Review cycle</label><select id="settingsReviewCycle"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="annual">Annual</option></select></div>
 <div><label>Review notice (days)</label><input id="settingsReviewDays" type="number" min="0" max="90" value="14"></div>
-<div><label>Financial year begins in month</label><select id="settingsFiscalMonth"><option value="1">January</option><option value="4">April</option><option value="7">July</option><option value="10">October</option></select></div>
+<div><label>Financial year begins in month</label><select id="settingsFiscalMonth"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div>
 </div><p><small>These are configurable defaults; existing performance cycles remain intact unless explicitly changed.</small></p></details>
 <details class="advanced"><summary>Learning & recurring training defaults</summary><div class="grid">
 <div><label>Default training due days</label><input id="settingsTrainingDue" type="number" min="0" max="365" value="14"></div>
 <div><label class="row" style="margin-top:26px"><input type="checkbox" id="settingsTrainingAuto" style="width:auto;min-height:0"> Allow scheduled training assignment runs</label><small>Requires the private application's TRAINING_WORKER_ENABLED setting. Manual preview and Run Now remain available.</small></div>
 </div></details>
 <br><button id="saveSettings">Save company settings</button><p id="settingsSaved" class="muted" aria-live="polite"></p></div>
-<div class="card"><h2>Visual branding</h2><p>Optional: extract brand colors from the company website, review and apply them after approval.</p></div>
-<div class="card"><h1>Company branding</h1><p>Apply a company's visual identity without editing code. Preview colors collected from public website HTML and stylesheets, review contrast, and approve the palette before applying it throughout the application.</p>
+
+<div class="card"><h2>Website branding</h2><p>Apply a company's visual identity without editing code. Preview colors collected from public website HTML and stylesheets, review contrast, and approve the palette before applying it throughout the application.</p>
 <div class="notice">Your data stays in your organization's own environment. This feature reads public webpage styling only and does not collect login details, private pages or employee information.</div>
 <div class="grid">
 <div><label>Public company website</label><input id="brandUrl" type="url" placeholder="https://www.company.com" autocapitalize="off" spellcheck="false">
