@@ -6,7 +6,7 @@ const app=express(),origins=(process.env.CORS_ORIGINS||'').split(',').map(x=>x.t
 app.disable('x-powered-by');
 app.use(cors({origin(origin,callback){if(!origin||process.env.NODE_ENV!=='production'||origins.includes(origin))return callback(null,true);callback(Error('CORS origin rejected'));}}));
 app.use(express.json({limit:'12mb',verify(req,res,bytes){
- if(req.originalUrl==='/api/integrations/evidence')req.rawBody=Buffer.from(bytes);
+ if(req.originalUrl==='/api/integrations/evidence'||/^\/api\/scanner\/[^/]+\/scan-result$/.test(req.originalUrl))req.rawBody=Buffer.from(bytes);
 }}));
 app.use(morgan(process.env.NODE_ENV==='production'?'tiny':'dev'));
 app.use(express.static(path.join(__dirname,'..','public')));
@@ -22,6 +22,8 @@ app.use('/api/goals',require('./routes/goals'));
 app.use('/api/learning-evidence',require('./routes/learning-evidence'));
 app.use('/api/ops',require('./routes/ops'));
 app.use('/api/import',require('./routes/import'));
+app.use('/api/training-media',require('./routes/training-media'));
+app.use('/api/scanner',require('./routes/media-scanner'));
 app.use('/api/training',require('./routes/training'));
 app.use('/api/intelligence',require('./routes/intelligence'));
 app.use('/api',require('./routes/pms'));
