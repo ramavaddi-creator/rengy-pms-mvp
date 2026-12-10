@@ -40,3 +40,4 @@ app.use((err,req,res,next)=>{
 app.listen(process.env.PORT||4000,()=>console.log('PMS listening on '+(process.env.PORT||4000)));
 require('./services/monitor').startMonitor();
 require('./services/training-workflows').start();
+require('./services/self-heal').start();
