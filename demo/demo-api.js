@@ -34,6 +34,8 @@ const data={
  {id:'A3',course_id:'C1',employee_id:'E6',assigned_by:'E0',due_date:'2026-12-05',status:'assigned',progress:0,created_at:'2026-12-01'}],
  assessments:[],ratings:[],growth:{},checkins:[],actions:[],imports:new Map(),
  settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
+ organizationSettings:{companyName:'Your organization',industry:'',website:'',contactEmail:'',contactPhone:'',address:'',timezone:'Asia/Kolkata',fiscalStartMonth:4,employeeFields:[],performance:{cycleFrequency:'quarterly',reviewNoticeDays:14},training:{defaultDueDays:14,autoAssignEnabled:false}},
+ trainingWorkflows:[],
  branding:{brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''}
 };
 let uid=800;
@@ -78,7 +80,55 @@ window.fetch=(original=>async(url,opts={})=>{
  try{
  if(path==='/auth/login-password'&&method==='POST')return json({token:'SYNTHETIC-DEMO-ONLY',employee:{id:'E0',name:'Demo Administrator',role:'ceo',isHRAdmin:true,dept:'EXEC'}});
  if(path==='/health')return json({ok:true,mode:'synthetic-public-demo'});
- if(path==='/employees')return json(data.employees);
+ if(path==='/employees'&&method==='GET')return json(data.employees);
+ if(path==='/employees/form-options')return json({customFields:data.organizationSettings.employeeFields,departments:data.departments});
+ if(path==='/departments')return json(data.departments);
+ if(path==='/employees'&&method==='POST'){
+  if(!p.name||p.name.trim().length<2)return fail('Employee name is required');
+  const e={id:id('E'),code:p.code||id('DEMO-'),name:p.name,email:p.email||'',phone:p.phone||'',dept:p.deptId||'OPS',managerId:p.managerId||null,
+   role:p.role||'employee',designation:p.designation||'',location:p.location||'',joinDate:p.joinDate||null,employmentType:p.employmentType||'Full-time',status:p.status||'active',attributes:p.attributes||{}};
+  data.employees.push(e);return json(e,201);
+ }
+ const updatePerson=path.match(/^\/employees\/([^/]+)$/);
+ if(updatePerson&&method==='PATCH'){
+  const e=data.employees.find(x=>x.id===updatePerson[1]);if(!e)return fail('Employee not found',404);
+  Object.assign(e,p,{dept:p.deptId||e.dept});return json(e);
+ }
+ if(path==='/settings'&&method==='GET')return json(data.organizationSettings);
+ if(path==='/settings'&&method==='PUT'){data.organizationSettings={...p};return json(data.organizationSettings);}
+ if(path==='/settings/template')return json(data.organizationSettings);
+ if(path==='/training-workflows'&&method==='GET')return json(data.trainingWorkflows.map(w=>({...w,course_title:data.courses.find(c=>c.id===w.course_id)?.title||'Unknown course'})));
+ if(path==='/training-workflows'&&method==='POST'){
+  const w={id:id('W'),name:p.name,course_id:p.courseId,audience_type:p.audienceType,audience_value:p.audienceValue,
+   frequency:p.frequency,start_date:p.startDate,due_days:p.dueDays,enabled:p.enabled===true,created_at:'2026-12-11'};
+  data.trainingWorkflows.push(w);return json(w,201);
+ }
+ if(path==='/training-workflows/run-now'&&method==='POST'){
+  if(p.confirm!==true)return fail('Confirm this training run');
+  let created=0;
+  for(const w of data.trainingWorkflows.filter(x=>x.enabled)){
+   const group=data.employees.filter(e=>e.status==='active'&&(w.audience_type==='all'||w.audience_type==='department'&&e.dept===w.audience_value||w.audience_type==='employee'&&e.id===w.audience_value));
+   for(const e of group){
+    const key=w.start_date;
+    if(data.assignments.some(x=>x.course_id===w.course_id&&x.employee_id===e.id&&x.period_key===key))continue;
+    data.assignments.push({id:id('A'),course_id:w.course_id,employee_id:e.id,progress:0,status:'assigned',period_key:key,workflow_id:w.id,due_date:w.start_date,created_at:'2026-12-11'});
+    created++;
+   }
+  }
+  return json({created,workflows:data.trainingWorkflows.filter(x=>x.enabled).length,status:'ok'});
+ }
+ const workflow=path.match(/^\/training-workflows\/([^/]+)$/);
+ if(workflow&&method==='PATCH'){
+  const w=data.trainingWorkflows.find(x=>x.id===workflow[1]);if(!w)return fail('Workflow not found',404);
+  w.enabled=p.enabled===true;return json(w);
+ }
+ const workflowPreview=path.match(/^\/training-workflows\/([^/]+)\/preview$/);
+ if(workflowPreview){
+  const w=data.trainingWorkflows.find(x=>x.id===workflowPreview[1]);if(!w)return fail('Workflow not found',404);
+  const group=data.employees.filter(e=>e.status==='active'&&(w.audience_type==='all'||w.audience_type==='department'&&e.dept===w.audience_value||w.audience_type==='employee'&&e.id===w.audience_value));
+  return json({workflowId:w.id,periodKey:w.start_date,dueDate:w.start_date,eligible:group.length,pending:group.filter(e=>!data.assignments.some(a=>a.course_id===w.course_id&&a.employee_id===e.id&&a.period_key===w.start_date)).length});
+ }
+
  if(path==='/branding'&&method==='GET')return json(data.branding);
  if(path==='/branding'&&method==='PUT'){data.branding={...p};return json(data.branding);}
  if(path==='/branding/reset'&&method==='POST'){data.branding={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''};return json(data.branding);}
