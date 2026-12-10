@@ -125,8 +125,14 @@ tr:hover td{background:#FBFCFD}
 #tenantName{font-size:12px;font-weight:650;color:var(--text)}
 #tenantName::before{content:""}
 @media(max-width:500px){.brand{gap:5px}.brand-name{font-size:18px}.brand-caption{font-size:10px}.pms-logo{width:33px;height:33px}.pms-logo svg{width:27px;height:27px}}
+
+.pms-help-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;text-decoration:none;border:1px solid var(--border);color:var(--primary);background:#fff;border-radius:9px;font-size:12px;font-weight:750;padding:8px 10px;min-height:38px}
+.pms-help-button:hover{background:#ecf5f3}
+.context-help{display:inline-block;text-decoration:none;color:var(--primary);font-size:12px;font-weight:700;margin:4px 0 12px}
+.context-help:hover{text-decoration:underline}
+@media(max-width:760px){.pms-help-button{padding:6px 8px;font-size:11px}.context-help{display:block;margin:2px 0 11px}}
 </style></head>
-<body><header class="top"><div><div class="brand"><span class="pms-logo" aria-hidden="true"><svg viewBox="0 0 40 40" width="29" height="29" focusable="false"><rect x="2" y="2" width="36" height="36" rx="11" fill="currentColor" opacity=".13"/><path d="M13 29V12h9a6 6 0 0 1 0 12h-5v5h-4zm4-9h5a2 2 0 0 0 0-4h-5v4z" fill="currentColor"/><circle cx="29" cy="28" r="3" fill="currentColor"/></svg></span><span class="brand-lockup"><span class="brand-name">PMS</span><span class="brand-caption">Performance &amp; Learning</span><span id="tenantName"></span></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<body><header class="top"><div><div class="brand"><span class="pms-logo" aria-hidden="true"><svg viewBox="0 0 40 40" width="29" height="29" focusable="false"><rect x="2" y="2" width="36" height="36" rx="11" fill="currentColor" opacity=".13"/><path d="M13 29V12h9a6 6 0 0 1 0 12h-5v5h-4zm4-9h5a2 2 0 0 0 0-4h-5v4z" fill="currentColor"/><circle cx="29" cy="28" r="3" fill="currentColor"/></svg></span><span class="brand-lockup"><span class="brand-name">PMS</span><span class="brand-caption">Performance &amp; Learning</span><span id="tenantName"></span></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><a class="pms-help-button" href="./help.html" target="_blank" rel="noopener" aria-label="Open searchable help">? Help</a><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
 <main>
 <div class="notice" role="status" style="margin-bottom:14px">
 <strong>Interactive demonstration · synthetic employee records.</strong> This page runs entirely in your browser and does not connect to a customer database. Do not upload real employee information. Company website auto-analysis works in the privately hosted application, not this public preview.
@@ -137,10 +143,10 @@ tr:hover td{background:#FBFCFD}
 <p><small>No account is created; all records are illustrative and reset on refresh.</small></p></section>
 <div id="workspace" class="hidden">
 <nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
-<section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
+<section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1> <a class="context-help" href="./help.html#start" target="_blank" rel="noopener" aria-label="Help with Executive overview">How it works ↗</a><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
 <section id="import" class="tab hidden">
 <div class="card admin-only">
-<h1>Employees</h1><p>Add or update a person in seconds, or import the company's existing spreadsheet below. Custom fields come from Company Settings.</p>
+<h1>Employees</h1> <a class="context-help" href="./help.html#employees" target="_blank" rel="noopener" aria-label="Help with Employees">How it works ↗</a><p>Add or update a person in seconds, or import the company's existing spreadsheet below. Custom fields come from Company Settings.</p>
 <div class="row"><input id="employeeSearch" aria-label="Search employees" placeholder="Find employee by name, code or department" style="flex:1;min-width:180px">
 <button id="refreshPeople" class="secondary">Refresh</button><button id="newEmployee" type="button">+ Add employee</button></div>
 <div id="peopleTable" class="scroll"></div></div>
@@ -154,7 +160,7 @@ tr:hover td{background:#FBFCFD}
 <div id="employeeCustomFields" class="grid"></div>
 <div class="row" style="margin-top:16px"><button id="saveEmployee">Save employee</button><button class="secondary" id="cancelEmployee">Cancel</button></div>
 <p><small>Employees are created without shared passwords. Access must be provisioned securely through the organization's identity workflow.</small></p>
-</details><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
+</details><div class="card"><h1>Smart Employee Import</h1> <a class="context-help" href="./help.html#employees" target="_blank" rel="noopener" aria-label="Help with Smart Employee Import">How it works ↗</a><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
 <label>Or paste CSV/TSV rows (optional)</label><textarea id="pastedRows" placeholder="Emp No,Staff Name,Division,Mobile&#10;101,Asha,Operations,9876543210"></textarea>
 <div class="row"><button id="previewBtn">Analyze & stage</button><button id="recheckBtn" class="secondary hidden">Recheck edited mapping</button></div>
@@ -164,7 +170,7 @@ tr:hover td{background:#FBFCFD}
 </details><div id="correctionForm"></div>
 <div id="importSample" class="scroll"></div><button id="commitBtn" class="hidden" style="margin-top:12px">Approve and import</button></div></section>
 <section id="training" class="tab hidden">
-<div class="card admin-only"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
+<div class="card admin-only"><h1>Learning & Development</h1> <a class="context-help" href="./help.html#training" target="_blank" rel="noopener" aria-label="Help with Learning & Development">How it works ↗</a><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
 <div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
 
 <div class="card admin-only" id="repeatTraining">
@@ -205,7 +211,7 @@ tr:hover td{background:#FBFCFD}
 <div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
 </section>
 <section id="performance" class="tab hidden">
-<div class="card"><h1>Performance and goal management</h1><p>Review employee KPIs against targets, create evidence-based update requests and complete a human-reviewed performance cycle.</p>
+<div class="card"><h1>Performance and goal management</h1> <a class="context-help" href="./help.html#performance" target="_blank" rel="noopener" aria-label="Help with Performance and goal management">How it works ↗</a><p>Review employee KPIs against targets, create evidence-based update requests and complete a human-reviewed performance cycle.</p>
 <div class="grid">
 <div><label>Employee</label><select id="perfEmployee"></select></div><div><label>Review cycle</label><select id="perfCycle"></select></div>
 </div><br><button id="perfRefresh" class="secondary">Load performance</button><h3>KPIs</h3><div id="perfKpis" class="scroll"></div><h3>Reviews</h3><div id="perfRatings" class="scroll"></div>
@@ -223,13 +229,13 @@ tr:hover td{background:#FBFCFD}
 <div class="card admin-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
 <div class="card admin-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
 </section>
-<section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
+<section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1> <a class="context-help" href="./help.html#insights" target="_blank" rel="noopener" aria-label="Help with Performance intelligence">How it works ↗</a><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
 <h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
 <div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
 <p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
 <h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
 <section id="settings" class="tab hidden admin-only">
-<div class="card"><h1>Company Settings</h1><p>Configure the organization, employee fields, performance cycles and recurring training defaults in one place. No code changes required.</p>
+<div class="card"><h1>Company Settings</h1> <a class="context-help" href="./help.html#settings" target="_blank" rel="noopener" aria-label="Help with Company Settings">How it works ↗</a><p>Configure the organization, employee fields, performance cycles and recurring training defaults in one place. No code changes required.</p>
 <div class="row"><button id="exportSettings" class="secondary">Export configuration</button>
 <label style="margin:0;flex:1;max-width:250px">Import settings JSON <input id="settingsFile" type="file" accept=".json,application/json" aria-label="Import company settings JSON"></label></div>
 <div class="grid">
