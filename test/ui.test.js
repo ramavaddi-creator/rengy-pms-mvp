@@ -15,7 +15,7 @@ test('responsive UI exposes compact mobile cards, accessible controls and brandi
  assert.match(html,/button:focus-visible/);
  assert.match(html,/min-height:44px/);
  assert.match(html,/--primary:/);
- for(const id of ['branding','detectBrand','brandPrimary','brandAccent','saveBrand','resetBrand'])
+ for(const id of ['settings','detectBrand','brandPrimary','brandAccent','saveBrand','resetBrand'])
   assert.ok(html.includes('id="'+id+'"'),id);
 });
 test('public synthetic demo loads a fully local API shim before the main app',()=>{
@@ -25,4 +25,16 @@ test('public synthetic demo loads a fully local API shim before the main app',()
  assert.match(demo,/INTERACTIVE|interactive/i);
  assert.match(demo,/synthetic employee records/i);
  assert.doesNotThrow(()=>new Function(shim));
+});
+
+test('neutral PMS wordmark and unified Settings and recurring training controls',()=>{
+ const actual=fs.readFileSync(path.join(__dirname,'..','public','index.html'),'utf8');
+ const demo=fs.readFileSync(path.join(__dirname,'..','demo','index.html'),'utf8');
+ for(const s of [actual,demo]){
+  assert.match(s,/class="pms-logo"/);
+  assert.match(s,/class="brand-name">PMS</);
+  assert.doesNotMatch(s,/RENGY|Rengy/i);
+  for(const id of ['settings','saveSettings','settingsCompany','customFieldList','wfList','wfCreate','wfRunNow','employeeEditor','saveEmployee'])
+   assert.ok(s.includes('id="'+id+'"'),id);
+ }
 });

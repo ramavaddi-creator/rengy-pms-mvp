@@ -16,3 +16,7 @@ test('invalid recurrence dates are rejected',()=>{
  assert.throws(()=>t.cycleDate('2026-02-30','monthly'));
  assert.throws(()=>t.cycleDate('2026-01-01','weekly'));
 });
+
+test('PostgreSQL Date objects are accepted as recurrence dates',()=>{
+ assert.equal(t.cycleDate(new Date('2026-01-31T00:00:00.000Z'),'monthly','2026-02-28'),'2026-02-28');
+});
