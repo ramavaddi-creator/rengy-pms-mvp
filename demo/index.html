@@ -58,6 +58,14 @@ textarea{line-height:1.55;resize:vertical}
 nav{display:flex;flex-wrap:nowrap;gap:8px;overflow:auto;scrollbar-width:thin;padding:0 0 12px;position:sticky;top:0;z-index:7;background:var(--bg);margin-bottom:12px}
 nav button{white-space:nowrap;flex:none;background:#FFFFFF!important;color:#405669!important;border:1px solid var(--border)!important;min-height:44px;font-weight:600}
 nav button.active{color:var(--on-primary)!important;background:var(--primary)!important;border-color:var(--primary)!important}
+details.advanced{border:1px solid var(--border);background:#FFFFFF;border-radius:14px;margin:14px 0;padding:2px 17px 15px}
+details.advanced>summary{cursor:pointer;list-style:none;padding:17px 0;font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;justify-content:space-between}
+details.advanced>summary::after{content:"⌄";font-size:22px;color:var(--primary);line-height:1}
+details.advanced[open]>summary::after{content:"⌃"}
+details.advanced>summary::-webkit-details-marker{display:none}
+details.advanced>summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+details.advanced .card{box-shadow:none;border:1px solid var(--border)}
+
 .grid{gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
 .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
 .metric{background:linear-gradient(160deg,#FFFFFF,#F8FAFB);border:1px solid var(--border);border-radius:14px;padding:19px}
@@ -119,18 +127,23 @@ tr:hover td{background:#FBFCFD}
 <label>Password</label><input id="password" type="password" value="demo" readonly autocomplete="off"><br><br><button id="loginBtn">Enter interactive demo</button>
 <p><small>No account is created; all records are illustrative and reset on refresh.</small></p></section>
 <div id="workspace" class="hidden">
-<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="performance">Performance & KPIs</button><button class="secondary" data-tab="intel">Performance Intelligence</button><button class="secondary" data-tab="branding">Company Branding</button></nav>
+<nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="branding">Brand Studio</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
 <section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
 <label>Or paste CSV/TSV rows (optional)</label><textarea id="pastedRows" placeholder="Emp No,Staff Name,Division,Mobile&#10;101,Asha,Operations,9876543210"></textarea>
 <div class="row"><button id="previewBtn">Analyze & stage</button><button id="recheckBtn" class="secondary hidden">Recheck edited mapping</button></div>
-<div id="importStatus" style="margin-top:14px"></div><div id="mapForm" class="grid"></div><div id="correctionForm"></div>
+<div id="importStatus" style="margin-top:14px"></div><details class="advanced">
+<summary>Review or adjust automatic field matching</summary>
+<div id="mapForm" class="grid"></div>
+</details><div id="correctionForm"></div>
 <div id="importSample" class="scroll"></div><button id="commitBtn" class="hidden" style="margin-top:12px">Approve and import</button></div></section>
 <section id="training" class="tab hidden">
 <div class="card admin-only"><h1>Learning & Development</h1><p>Maintain a training catalog for manufacturing, marketing, and other teams. Assign, track, assess, and manager-verify completion.</p>
 <div class="row"><button id="refreshTraining" class="secondary">Refresh catalog</button><button id="templatesBtn" class="secondary">Load draft starter courses</button></div><div id="courseTable" class="scroll"></div></div>
-<div class="grid admin-only"><div class="card"><h2>Create course</h2>
+<details class="advanced admin-only" id="trainingEditor">
+<summary>Manage courses, lessons and assignments</summary>
+<div class="grid"><div class="card"><h2>Create course</h2>
 <label>Title</label><input id="courseTitle" placeholder="Workplace Safety">
 <label>Category</label><input id="courseCategory" placeholder="Manufacturing">
 <label>Description</label><textarea id="courseDescription"></textarea>
@@ -142,7 +155,7 @@ tr:hover td{background:#FBFCFD}
 <div class="card"><h2>Assign employee training</h2><label>Published course</label><select class="courseSelect" id="assignCourse"></select>
 <label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
 <div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
-<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div>
+<p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div></details>
 <div class="card admin-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
 <div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
 </section>
@@ -201,7 +214,9 @@ async function api(path,opts){
 function renderTable(host,heads,rows){
  const node=$(host);node.replaceChildren();const t=document.createElement('table'),thead=document.createElement('tr');
  for(const h of heads){const th=document.createElement('th');th.textContent=h;thead.appendChild(th);}
- t.appendChild(thead);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.dataset.label=heads[tr.children.length]||'';if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
+ t.appendChild(thead);
+ if(!rows.length){const empty=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=heads.length;cell.textContent='No records yet. Add data to get started.';empty.appendChild(cell);t.appendChild(empty);}
+ for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.dataset.label=heads[tr.children.length]||'';if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
 }
 function metric(host,label,value){const box=document.createElement('div');box.className='metric';const n=document.createElement('strong');n.textContent=value;const txt=document.createElement('small');txt.textContent=label;box.append(n,txt);$(host).appendChild(box);}
 function option(sel,value,label){const el=document.createElement('option');el.value=value;el.textContent=label;$(sel).appendChild(el);}
