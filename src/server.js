@@ -18,3 +18,4 @@ app.use('/api/intelligence',require('./routes/intelligence'));
 app.use('/api',require('./routes/pms'));
 app.use((err,req,res,next)=>{console.error(err);res.status(err.type==='entity.too.large'?413:500).json({error:'Request could not be processed'});});
 app.listen(process.env.PORT||4000,()=>console.log('Rengy PMS listening on '+(process.env.PORT||4000)));
+require('./services/monitor').startMonitor();

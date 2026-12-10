@@ -63,3 +63,7 @@ See DEMO_GUIDE.md for a client discovery call flow.
 ## Optional AI field mapping
 
 Use AI_PROVIDER=rules (default), AI_PROVIDER=gemini, AI_PROVIDER=openai, or AI_PROVIDER=external. Configure AI_MODEL and GEMINI_API_KEY or OPENAI_API_KEY for a hosted model; external mode uses AI_MAPPING_ENDPOINT and AI_MAPPING_TOKEN. Limit outbound calls with AI_MAX_MAPPING_CALLS_PER_DAY (default 30). If the provider is unavailable, rules-based heading recognition continues; no employee row values are sent to a mapping model. Confirm model terms, costs, data handling and jurisdiction before enabling.
+
+## Governed scheduled monitoring
+
+Set AUTOMATION_WORKER_ENABLED=true and AUTOMATION_MONITOR_INTERVAL_MINUTES=60 (minimum 15). The administrative automation switch must also be enabled; the STOP button pauses the scheduled worker. A PostgreSQL advisory lock prevents overlapping scheduled scans. Scans only produce auditable review proposals, never external HR actions. Use a dedicated worker and durable job queue before enterprise-scale deployment.

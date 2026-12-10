@@ -56,23 +56,11 @@ router.post('/scan',requireRole('admin'),async(req,res,next)=>{
  try{
   const settings=(await db.query('SELECT * FROM automation_settings WHERE id=1')).rows[0];
   if(!settings||!settings.enabled)return res.status(409).json({error:'Automation paused; enable explicitly first'});
-  const kpis=(await db.query("SELECT k.id,k.title,k.cycle,k.target,k.actual,k.lower_better,k.employee_id FROM kpis k JOIN employees e ON e.id=k.employee_id WHERE e.status='active' ORDER BY k.id DESC LIMIT 3000")).rows;
-  const overdue=(await db.query("SELECT a.id,a.employee_id,a.due_date,c.title FROM training_assignments a JOIN training_courses c ON c.id=a.course_id JOIN employees e ON e.id=a.employee_id WHERE a.due_date<current_date AND a.status<>'completed' AND e.status='active' ORDER BY a.due_date LIMIT 1000")).rows;
-  let inserted=0;
-  const proposals=[];
-  for(const k of kpis){
-   const pct=percent(k);
-   if(pct!==null&&pct<75)proposals.push({type:'review_kpi',employeeId:k.employee_id,key:'K:'+k.id+':'+k.cycle,payload:{recommendation:'Investigate KPI variance with employee and manager',kpiTitle:k.title},evidence:{kpiId:k.id,cycle:k.cycle,target:k.target,actual:k.actual,achievementPercent:pct}});
-  }
-  for(const a of overdue)proposals.push({type:'followup_training',employeeId:a.employee_id,key:'T:'+a.id,payload:{recommendation:'Request training completion plan',courseTitle:a.title},evidence:{assignmentId:a.id,dueDate:a.due_date}});
-  for(const p of proposals.slice(0,settings.max_actions_per_run)){
-   const fingerprint=crypto.createHash('sha256').update(p.key+':'+p.type).digest('hex');
-   const r=await db.query('INSERT INTO automation_actions(id,fingerprint,action_type,employee_id,payload,evidence) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(fingerprint) DO NOTHING RETURNING id',
-    [crypto.randomUUID(),fingerprint,p.type,p.employeeId,JSON.stringify(p.payload),JSON.stringify(p.evidence)]);
-   inserted+=r.rowCount;
-  }
-  await db.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',[req.user.id,'automation.scan','automation_settings','1',JSON.stringify({found:proposals.length,inserted})]);
-  res.json({found:proposals.length,inserted,mode:'recommendations-only',limit:settings.max_actions_per_run});
+  const {proposeActions}=require('../services/monitor');
+  const summary=await proposeActions(settings.max_actions_per_run);
+  const {found,inserted}=summary;
+  await db.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',[req.user.id,'automation.scan','automation_settings','1',JSON.stringify({found,inserted})]);
+  res.json({found,inserted,mode:'recommendations-only',limit:settings.max_actions_per_run});
  }catch(e){next(e);}
 });
 router.get('/actions',requireRole('admin'),async(req,res,next)=>{
