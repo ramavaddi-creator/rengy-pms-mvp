@@ -69,7 +69,7 @@ router.post('/evidence/:id/review',requireRole('manager','admin'),async(req,res,
   await client.query('BEGIN');
   const e=(await client.query('SELECT * FROM evidence_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
   if(!e||e.status!=='proposed'){await client.query('ROLLBACK');return res.status(409).json({error:'Evidence is not pending review'});}
-  if(e.employee_id===req.user.id||!await canAccessEmployee(req.user,e.employee_id)){await client.query('ROLLBACK');return res.status(403).json({error:'Independent reporting manager approval required'});}
+  if(e.employee_id===req.user.id||e.submitted_by===req.user.id||!await canAccessEmployee(req.user,e.employee_id)){await client.query('ROLLBACK');return res.status(403).json({error:'Independent reporting manager approval required'});}
   if(apply){
    if(!e.kpi_id||e.metric_value===null){await client.query('ROLLBACK');return res.status(422).json({error:'Approved KPI evidence needs a numeric value and linked KPI'});}
    const k=(await client.query('SELECT * FROM kpis WHERE id=$1 FOR UPDATE',[e.kpi_id])).rows[0];
@@ -162,6 +162,34 @@ router.post('/assignments/:id/learning-checks',async(req,res,next)=>{
   if(!r.rowCount)return res.status(409).json({error:'This measurement phase is already recorded'});
   await audit(req.user.id,'training.learning.measure','training_assignment',req.params.id,{phase,score:scoreVal,verified:false});
   res.status(201).json({...r.rows[0],selfReported:true});
+ }catch(e){next(e);}
+});
+router.post('/learning-checks/:id/verify',requireRole('manager','admin'),async(req,res,next)=>{
+ try{
+  const q=(await db.query([
+   'SELECT c.*,a.employee_id FROM training_learning_checks c',
+   'JOIN training_assignments a ON a.id=c.assignment_id WHERE c.id=$1'
+  ].join(' '),[req.params.id])).rows[0];
+  if(!q)return res.status(404).json({error:'Learning measurement not found'});
+  if(q.measured_by===req.user.id||q.employee_id===req.user.id||!await canAccessEmployee(req.user,q.employee_id))
+   return res.status(403).json({error:'Independent manager verification required'});
+  if(q.verified_at)return res.status(409).json({error:'Measurement already verified'});
+  if(String(req.body.reviewNote||'').trim().length<10)return res.status(400).json({error:'Provide verification details'});
+  const r=await db.query('UPDATE training_learning_checks SET verified_by=$1,verified_at=now() WHERE id=$2 AND verified_at IS NULL RETURNING id',[req.user.id,q.id]);
+  if(!r.rowCount)return res.status(409).json({error:'Already reviewed'});
+  await audit(req.user.id,'learning.check.verify','training_learning_check',q.id,{phase:q.phase,reviewNote:text(req.body.reviewNote,500)});
+  res.json({ok:true,verified:true});
+ }catch(e){next(e);}
+});
+router.get('/learning-checks',async(req,res,next)=>{
+ try{
+  const employeeId=text(req.query.employeeId||req.user.id,120);
+  if(!await canAccessEmployee(req.user,employeeId))return res.status(403).json({error:'Not authorized'});
+  const r=await db.query([
+   'SELECT c.id,c.assignment_id,c.phase,c.score,c.measured_at,c.evidence_note,c.verified_by,c.verified_at',
+   'FROM training_learning_checks c JOIN training_assignments a ON a.id=c.assignment_id',
+   'WHERE a.employee_id=$1 ORDER BY c.measured_at DESC LIMIT 100'
+  ].join(' '),[employeeId]);res.json(r.rows);
  }catch(e){next(e);}
 });
 router.get('/impact/:employeeId',async(req,res,next)=>{
