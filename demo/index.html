@@ -235,8 +235,42 @@ tr:hover td{background:#FBFCFD}
 <label>Progress and blockers</label><textarea id="checkinText"></textarea><br><br><button id="submitCheckin">Save check-in</button></div>
 <div class="card employee-only"><h2>Growth plan</h2><label>Goals</label><textarea id="growthGoals"></textarea><label>Skills to develop</label><textarea id="growthSkills"></textarea><br><br><button id="saveGrowth">Save plan</button></div>
 </div>
-<div class="card admin-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
-<div class="card admin-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
+<div class="card verifier-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
+<div class="card verifier-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
+<div class="card">
+<h2>Quarter-by-quarter performance evidence</h2><p>Compare the same KPI across periods, with verified workplace task outcomes. This measures change, not causation.</p>
+<div class="grid"><div><label>Previous review cycle</label><select id="compareBefore"></select></div><div><label>Current review cycle</label><select id="compareAfter"></select></div></div>
+<button id="compareBtn" class="secondary">Compare verified measurements</button>
+<div id="compareResults" class="scroll" aria-live="polite"></div>
+</div>
+<div class="card">
+<h2>Continuous appraisal evidence inbox</h2><p>Add a documented result whenever it occurs. Emails or uploaded links remain unverified until reviewed by an authorized manager.</p>
+<div class="grid"><div><label>Evidence title</label><input id="proofTitle" placeholder="Delivered client campaign report">
+<label>Source</label><select id="proofSource"><option value="manual">Manual entry</option><option value="email_upload">Official email reference (unverified)</option><option value="document">Document URL</option><option value="metric">Measured data</option></select>
+<label>Link to KPI (optional)</label><select id="proofKpi"><option value="">No KPI</option></select></div>
+<div><label>HTTPS evidence link or internal reference</label><input id="proofLink" placeholder="https://company.example/evidence/...">
+<label>Observed KPI value (optional)</label><input id="proofValue" type="number" step="any">
+<label>Explanation and supporting facts</label><textarea id="proofNote"></textarea></div></div>
+<button id="proofSubmit">Stage evidence for manager approval</button><h3>Evidence history</h3><div id="proofRecords" class="scroll"></div>
+</div>
+<details class="advanced verifier-only">
+<summary>Cascading goals and manager approvals</summary>
+<p>Align company, department and individual goals. All goal assignments must be approved; only managers and HR may create goals.</p>
+<div class="grid"><div>
+<label>Goal title</label><input id="goalTitle" placeholder="Reduce quality rework">
+<label>Goal level</label><select id="goalLevel"><option value="employee">Employee</option><option value="team">Team</option><option value="department">Department</option><option value="organization">Organization</option></select>
+<label>Employee owner</label><select id="goalOwner"></select>
+<label>Department</label><select id="goalDepartment"></select></div>
+<div><label>Parent goal (optional)</label><select id="goalParent"></select>
+<label>Target</label><input id="goalTarget" type="number" step="any">
+<label>Weight</label><input id="goalWeight" type="number" min="1" max="100" value="20">
+<label>Measurement unit</label><input id="goalUnit" value="count"></div></div>
+<button id="goalCreate">Propose aligned goal</button>
+<h3>Goals awaiting approval</h3><div id="goalTable" class="scroll"></div>
+<div class="grid"><div><label>Approved employee goal to link a KPI</label><select id="goalKpiParent"></select><label>KPI title</label><input id="goalKpiTitle" placeholder="Daily defect rate"></div>
+<div><label>KPI target</label><input id="goalKpiTarget" type="number" step="any"><label>KPI weight</label><input id="goalKpiWeight" type="number" value="20" min="1" max="100"></div></div>
+<button id="goalKpiCreate" class="secondary">Add measurable KPI to goal</button>
+</details>
 </section>
 <section id="intel" class="tab hidden"><div class="card"><h1>Performance intelligence</h1> <a class="context-help" href="./help.html#insights" target="_blank" rel="noopener" aria-label="Help with Performance intelligence">How it works ↗</a><p>Evidence-backed risk signals, not automated employee judgments. All automation starts disabled, with action proposals requiring approval.</p>
 <h2>Manager briefing</h2><div class="row"><select id="briefEmployee" style="max-width:380px"></select><button id="briefBtn">Generate briefing</button></div><div id="briefResult"></div></div>
@@ -482,9 +516,81 @@ async function loadMyTraining(){
  }));
 }
 
+
+let goalData=[];
+async function loadEvidenceAndGoals(target,cycles){
+ allSelect('compareBefore',cycles.map(c=>[c.name,c.name]));
+ allSelect('compareAfter',cycles.map(c=>[c.name,c.name]));
+ if(cycles.length>1)$('compareAfter').value=cycles[cycles.length-1].name;
+ allSelect('proofKpi',[['','No KPI'],...perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')'])]);
+ const rows=await api('/learning-evidence/evidence?employeeId='+encodeURIComponent(target));
+ renderTable('proofRecords',['Date','Evidence','Source','Review'],rows.map(e=>[e.occurred_at?.slice(0,10),e.title,e.source_type,e.status]));
+ if(!isVerifier)return;
+ goalData=await api('/goals?cycle='+encodeURIComponent($('perfCycle').value||''));
+ allSelect('goalParent',[['','No parent'],...goalData.filter(g=>g.status==='approved').map(g=>[g.id,g.title+' ('+g.level+')'])]);
+ allSelect('goalKpiParent',goalData.filter(g=>g.status==='approved'&&g.level==='employee').map(g=>[g.id,g.title]));
+ allSelect('goalOwner',employees.map(x=>[x.id,x.name+' ('+x.code+')']));
+ const departments=await api('/departments');
+ allSelect('goalDepartment',[['','Select department'],...departments.map(d=>[d.id,d.name])]);
+ renderTable('goalTable',['Level','Goal','Owner','Status','Action'],goalData.map(g=>{
+  const btn=document.createElement('button');btn.className='secondary';btn.textContent='Approve';
+  btn.disabled=g.status!=='proposed';btn.onclick=()=>execute(async()=>{
+   await api('/goals/'+encodeURIComponent(g.id)+'/approve',{method:'POST',data:{}});
+   await loadEvidenceAndGoals(target,cycles);status('Goal approved');
+  });return [g.level,g.title,g.employee_id||g.department_id||'Company',g.status,btn];
+ }));
+}
+$('compareBtn').onclick=()=>execute(async()=>{
+ if(!perfTarget)throw Error('Select employee first');
+ const before=$('compareBefore').value,after=$('compareAfter').value;
+ const [comparison,impact]=await Promise.all([
+  api('/goals/comparison/'+encodeURIComponent(perfTarget)+'?previous='+encodeURIComponent(before)+'&current='+encodeURIComponent(after)),
+  api('/learning-evidence/impact/'+encodeURIComponent(perfTarget))
+ ]);
+ const result=$('compareResults');result.replaceChildren();
+ const head=document.createElement('p');head.textContent='Matched KPIs: '+comparison.compared+' • Verified training tasks: '+impact.verifiedTaskOutcomes.length;
+ result.appendChild(head);
+ const metrics=document.createElement('div');result.appendChild(metrics);
+ renderTable(metrics,['KPI','Earlier','Current','Change'],comparison.metrics.map(x=>[
+  x.title,x.previousAchievementPercent==null?'Not comparable':x.previousAchievementPercent+'%',
+  x.currentAchievementPercent==null?'Unknown':x.currentAchievementPercent+'%',
+  x.changePercentagePoints==null?'Not comparable':(x.changePercentagePoints>0?'+':'')+x.changePercentagePoints+' points'
+ ]));
+ const disclaimer=document.createElement('p');disclaimer.textContent='Changes are associations. Training impact requires independently verified tasks and consistent metrics.';result.appendChild(disclaimer);
+});
+$('proofSubmit').onclick=()=>execute(async()=>{
+ const title=$('proofTitle').value.trim(),metric=$('proofValue').value.trim();
+ const employeeId=perfTarget||employees[0]?.id;
+ if(!employeeId)throw Error('Select employee');
+ await api('/learning-evidence/evidence',{method:'POST',data:{
+  employeeId,title,sourceType:$('proofSource').value,sourceReference:$('proofLink').value,
+  description:$('proofNote').value,metricValue:metric?Number(metric):null,kpiId:$('proofKpi').value||null
+ }});
+ $('proofTitle').value='';$('proofNote').value='';$('proofValue').value='';
+ await loadPerformance();status('Evidence staged. It has not yet changed the performance score.');
+});
+$('goalCreate').onclick=()=>execute(async()=>{
+ if(!isVerifier)throw Error('Manager or HR role required');
+ const level=$('goalLevel').value,cycle=$('perfCycle').value;
+ const data={title:$('goalTitle').value,level,cycle,parentId:$('goalParent').value||null,
+  employeeId:level==='employee'?$('goalOwner').value:null,
+  departmentId:level==='organization'?null:$('goalDepartment').value||null,
+  target:$('goalTarget').value?Number($('goalTarget').value):null,
+  weight:Number($('goalWeight').value),unit:$('goalUnit').value};
+ await api('/goals',{method:'POST',data});
+ await loadPerformance();status('Goal proposed for approval');
+});
+$('goalKpiCreate').onclick=()=>execute(async()=>{
+ const id=$('goalKpiParent').value;if(!id)throw Error('Select an approved individual goal');
+ await api('/goals/'+encodeURIComponent(id)+'/kpis',{method:'POST',data:{
+  title:$('goalKpiTitle').value,target:Number($('goalKpiTarget').value),weight:Number($('goalKpiWeight').value)
+ }});
+ await loadPerformance();status('KPI linked to approved goal');
+});
+
 let perfTarget='',perfKpis=[];
 async function loadPerformance(){
- const target=admin?$('perfEmployee').value:(employees[0]&&employees[0].id);
+ const target=isVerifier?$('perfEmployee').value:(employees[0]&&employees[0].id);
  if(!target)return;perfTarget=target;
  const data=await Promise.all([
   api('/kpis?employeeId='+encodeURIComponent(target)),
@@ -498,7 +604,8 @@ async function loadPerformance(){
  renderTable('perfRatings',['Cycle','Self','Manager','Final','Status'],ratings.map(r=>[r.cycle,r.self_score,r.manager_score,r.final_score,r.status]));
  allSelect('evidenceKpi',perfKpis.map(k=>[k.id,k.title+' ('+k.cycle+')']));
  $('growthGoals').value=growth.goals||'';$('growthSkills').value=growth.skills||'';
- if(admin)await loadKpiApprovals();
+ if(isVerifier)await loadKpiApprovals();
+ await loadEvidenceAndGoals(target,cycles);
 }
 $('perfRefresh').onclick=()=>execute(loadPerformance);
 $('proposeKpi').onclick=()=>execute(async()=>{
