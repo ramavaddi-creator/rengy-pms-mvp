@@ -19,6 +19,19 @@ router.get('/directory', requireAuth, requireRole('admin'), async (req, res) => 
 
 router.use(requireAuth);
 
+router.get('/org-chart',async(req,res,next)=>{
+ try{
+  if(isAdmin(req.user)){
+   const q=await pool.query("SELECT id,code,name,manager_id,dept_id,role FROM employees WHERE status='active' ORDER BY dept_id,name LIMIT 5000");
+   return res.json({nodes:q.rows,scope:'organization'});
+  }
+  if(req.user.role==='manager'){
+   const nodes=await reporting.descendants(req.user.id);
+   return res.json({nodes:[{id:req.user.id,name:req.user.name,role:req.user.role,manager_id:req.user.managerId,dept_id:req.user.dept},...nodes],scope:'reporting-team'});
+  }
+  res.json({nodes:[{id:req.user.id,name:req.user.name,role:req.user.role,manager_id:req.user.managerId,dept_id:req.user.dept}],scope:'self'});
+ }catch(e){next(e);}
+});
 router.get('/reporting-tree',requireRole('manager','admin'),async(req,res,next)=>{
  try{const result=await reporting.descendants(req.user.id);res.json({managerId:req.user.id,reports:result});}
  catch(e){next(e);}
@@ -36,7 +49,8 @@ router.get('/', async (req, res) => {
   if (isAdmin(u)) {
     rows = (await pool.query(`SELECT * FROM employees ORDER BY dept_id, name`)).rows;
   } else if (u.role === 'manager') {
-    rows = (await pool.query(`SELECT * FROM employees WHERE manager_id=$1 ORDER BY name`, [u.id])).rows;
+    const team=await reporting.descendants(u.id);
+    rows=team.length?(await pool.query('SELECT * FROM employees WHERE id=ANY($1::text[]) ORDER BY dept_id,name',[team.map(x=>x.id)])).rows:[];
   } else {
     rows = (await pool.query(`SELECT * FROM employees WHERE id=$1`, [u.id])).rows;
   }

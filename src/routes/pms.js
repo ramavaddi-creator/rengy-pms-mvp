@@ -91,7 +91,14 @@ router.get('/kpis/submissions',requireRole('manager','admin'),async(req,res)=>{
   if(employeeId&&!await canAccessEmployee(req.user,employeeId))return res.status(403).json({error:'Not authorized'});
   const isPrivileged=isAdmin(req.user);
   const q=isPrivileged?'SELECT s.*,k.title FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id WHERE s.status=$1 ORDER BY s.created_at DESC LIMIT 300':
-    'SELECT s.*,k.title FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id JOIN employees e ON e.id=s.employee_id WHERE s.status=$1 AND e.manager_id=$2 ORDER BY s.created_at DESC LIMIT 300';
+    [
+     'SELECT s.*,k.title FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id JOIN employees e ON e.id=s.employee_id',
+     'WHERE s.status=$1 AND EXISTS(WITH RECURSIVE chain AS(',
+     'SELECT id,manager_id,ARRAY[id]::text[] seen,0 depth FROM employees WHERE id=e.id',
+     'UNION ALL SELECT x.id,x.manager_id,c.seen||x.id,c.depth+1 FROM employees x JOIN chain c ON x.id=c.manager_id',
+     'WHERE c.depth<24 AND NOT x.id=ANY(c.seen)) SELECT 1 FROM chain WHERE manager_id=$2)',
+     'ORDER BY s.created_at DESC LIMIT 300'
+    ].join(' ');
   const r=await pool.query(q,isPrivileged?['proposed']:['proposed',req.user.id]);
   res.json(employeeId?r.rows.filter(x=>x.employee_id===employeeId):r.rows);
 });

@@ -1,6 +1,7 @@
 const express=require('express'),crypto=require('crypto'),db=require('../db/pool');
 const {requireAuth,requireRole}=require('../middleware/auth');
 const {FIELDS,parseInput,check,suggest}=require('../services/import-engine');
+const {checkManager}=require('../services/reporting');
 const router=express.Router();
 router.use(requireAuth,requireRole('admin'));
 function goodMapping(m,rows){
@@ -91,7 +92,10 @@ router.post('/:id/commit',async(req,res,next)=>{
    const r=x.managerEmail?
     await client.query('SELECT id FROM employees WHERE lower(email)=lower($1)',[x.managerEmail]):
     await client.query('SELECT id FROM employees WHERE lower(name)=lower($1)',[x.managerName]);
-   if(r.rows.length===1&&r.rows[0].id!==x.id)await client.query('UPDATE employees SET manager_id=$1 WHERE id=$2',[r.rows[0].id,x.id]);
+   if(r.rows.length===1&&r.rows[0].id!==x.id){
+    await checkManager(x.id,r.rows[0].id,client);
+    await client.query('UPDATE employees SET manager_id=$1 WHERE id=$2',[r.rows[0].id,x.id]);
+   }
    else unresolvedManagers.push(x.id);
   }
   await client.query('UPDATE import_batches SET status=$2,field_mapping=$3,source_rows=$4,imported_count=$5,committed_at=now(),report=$6 WHERE id=$1',

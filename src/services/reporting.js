@@ -17,8 +17,10 @@ async function reportsTo(employeeId,managerId,client=db){
 async function checkManager(employeeId,managerId,client=db){
  if(!managerId)return true;
  if(employeeId===managerId)throw Error('An employee cannot report to themselves');
- const current=await client.query('SELECT id,status FROM employees WHERE id=$1',[managerId]);
+ const current=await client.query('SELECT id,status,role,is_hr_admin FROM employees WHERE id=$1',[managerId]);
  if(!current.rowCount||current.rows[0].status!=='active')throw Error('Manager must be an active employee');
+ if(!['manager','ceo'].includes(current.rows[0].role)&&current.rows[0].is_hr_admin!==true)
+  throw Error('Reporting manager must have a manager or authorized HR role');
  if(employeeId&&await reportsTo(managerId,employeeId,client))throw Error('Circular reporting hierarchy is not allowed');
  return true;
 }
