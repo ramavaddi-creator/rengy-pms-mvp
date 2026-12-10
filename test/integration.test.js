@@ -95,5 +95,5 @@ test('branding is admin-controlled, persists and can be reset',async()=>{
  assert.equal(fetched.data.primary,'#153C64');
  const unsafe=await http('/branding/inspect','POST',{website:'http://127.0.0.1:4000'});assert.equal(unsafe.status,422);
  const reset=await http('/branding/reset','POST',{});assert.equal(reset.status,200);
- const restored=await http('/branding');assert.equal(restored.data.brandName,'Rengy Performance OS');
+ const restored=await http('/branding');assert.equal(restored.data.brandName,'PMS · Performance & Learning');
 });

@@ -2,7 +2,7 @@
 // addresses to avoid SSRF, private network access and DNS rebinding.
 const dns=require('node:dns').promises;
 const http=require('node:http'),https=require('node:https'),{isIP}=require('node:net');
-const DEFAULT={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE',background:'#F4F7FA',surface:'#FFFFFF',text:'#1C3043'};
+const DEFAULT={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',background:'#F4F7FA',surface:'#FFFFFF',text:'#1C3043'};
 function color(value){
  if(typeof value!=='string')return null;
  const v=value.trim().toUpperCase();
@@ -38,7 +38,7 @@ async function fetchPublic(url,bytes=300000){
  const pinned=addresses[0],lib=u.protocol==='https:'?https:http;
  return new Promise((resolve,reject)=>{
   const req=lib.request({protocol:u.protocol,hostname:u.hostname,port:u.port||undefined,path:u.pathname+u.search,
-   method:'GET',headers:{'user-agent':'RengyBrandPreview/1.0 (read-only)','accept':'text/html,text/css;q=0.8,*/*;q=0.4'},
+   method:'GET',headers:{'user-agent':'PMSBrandPreview/1.0 (read-only)','accept':'text/html,text/css;q=0.8,*/*;q=0.4'},
    lookup:(host,options,cb)=>cb(null,pinned,4),timeout:6500,maxHeaderSize:12000},res=>{
     const type=String(res.headers['content-type']||'');
     if(res.statusCode!==200|| !/text\/(html|css)/i.test(type)){res.resume();reject(Error('Website did not return public HTML/CSS'));return;}

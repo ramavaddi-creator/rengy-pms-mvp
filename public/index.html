@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rengy Performance OS • Admin Console</title>
+<title>PMS · Performance & Learning • Admin Console</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;color:#192939;background:#f3f6fa}
 *{box-sizing:border-box}body{margin:0}.top{background:#102f43;color:white;padding:18px 4vw;display:flex;justify-content:space-between;gap:20px;align-items:center}
@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 #messages{position:sticky;top:0;z-index:20}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:0 0 auto}
 @media(max-width:640px){.top{align-items:flex-start}.card{padding:15px}.grid{grid-template-columns:1fr}}
 
-/* Rengy v1.2 design system — theme tokens, intentional hierarchy and mobile table cards */
+/* PMS v1.2 design system — theme tokens, intentional hierarchy and mobile table cards */
 :root{
  --primary:#087B81;--on-primary:#FFFFFF;--accent:#66C6AE;--bg:#F4F7FA;--surface:#FFFFFF;--text:#1C3043;
  --muted:#61758A;--border:#DCE5EC;--shadow:0 7px 28px #18334810;
@@ -116,15 +116,24 @@ tr:hover td{background:#FBFCFD}
 }
 @media(max-width:380px){.metric strong{font-size:21px}nav button{font-size:12px;padding:9px 10px}.brand{font-size:15px}}
 @media(prefers-reduced-motion:reduce){button{transition:none!important;transform:none!important}}
+
+.brand{display:flex;gap:10px;align-items:center}
+.pms-logo{display:inline-flex;align-items:center;justify-content:center;color:var(--primary);width:40px;height:40px;flex:none;border-radius:13px}
+.brand-lockup{display:flex;flex-direction:column;gap:1px;align-items:flex-start;line-height:1.15}
+.brand-name{font-size:21px;font-weight:850;color:var(--primary);letter-spacing:-.065em}
+.brand-caption{font-size:11px;font-weight:650;color:var(--muted);letter-spacing:0}
+#tenantName{font-size:12px;font-weight:650;color:var(--text)}
+#tenantName::before{content:""}
+@media(max-width:500px){.brand{gap:5px}.brand-name{font-size:18px}.brand-caption{font-size:10px}.pms-logo{width:33px;height:33px}.pms-logo svg{width:27px;height:27px}}
 </style></head>
-<body><header class="top"><div><div class="brand">RENGY <span>PERFORMANCE OS</span><span id="tenantName"></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<body><header class="top"><div><div class="brand"><span class="pms-logo" aria-hidden="true"><svg viewBox="0 0 40 40" width="29" height="29" focusable="false"><rect x="2" y="2" width="36" height="36" rx="11" fill="currentColor" opacity=".13"/><path d="M13 29V12h9a6 6 0 0 1 0 12h-5v5h-4zm4-9h5a2 2 0 0 0 0-4h-5v4z" fill="currentColor"/><circle cx="29" cy="28" r="3" fill="currentColor"/></svg></span><span class="brand-lockup"><span class="brand-name">PMS</span><span class="brand-caption">Performance &amp; Learning</span><span id="tenantName"></span></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
 <main><div id="messages"></div>
-<section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Admin sign-in</h1><p>Sign in with an existing authorized Rengy account. Production demo passwords are disabled.</p>
+<section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Admin sign-in</h1><p>Sign in with an existing authorized PMS account. Production demo passwords are disabled.</p>
 <label>Work email</label><input id="email" type="email" autocomplete="username">
 <label>Password</label><input id="password" type="password" autocomplete="current-password"><br><br><button id="loginBtn">Sign in</button>
 <p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
 <div id="workspace" class="hidden">
-<nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="branding">Brand Studio</button></nav>
+<nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
 <section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".xlsx,.xls,.csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
@@ -180,7 +189,38 @@ tr:hover td{background:#FBFCFD}
 <div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
 <p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
 <h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
-<section id="branding" class="tab hidden">
+<section id="settings" class="tab hidden admin-only">
+<div class="card"><h1>Company Settings</h1><p>Configure the organization, employee fields, performance cycles and recurring training defaults in one place. No code changes required.</p>
+<div class="row"><button id="exportSettings" class="secondary">Export configuration</button>
+<label style="margin:0;flex:1;max-width:250px">Import settings JSON <input id="settingsFile" type="file" accept=".json,application/json" aria-label="Import company settings JSON"></label></div>
+<div class="grid">
+<div><label>Company name</label><input id="settingsCompany" placeholder="Company name"><label>Industry</label><input id="settingsIndustry" placeholder="Manufacturing, Marketing, Services">
+<label>Website</label><input id="settingsWebsite" type="url" placeholder="https://company.example">
+<label>Contact email</label><input id="settingsEmail" type="email" placeholder="hr@company.example"></div>
+<div><label>Contact phone</label><input id="settingsPhone" placeholder="Company phone">
+<label>Address</label><textarea id="settingsAddress" placeholder="Company address" rows="3"></textarea>
+<label>Timezone</label><select id="settingsTimezone"><option value="Asia/Kolkata">India (Asia/Kolkata)</option><option value="UTC">UTC</option><option value="Asia/Dubai">Dubai</option><option value="Europe/London">London</option><option value="America/New_York">New York</option></select></div>
+</div>
+<details class="advanced"><summary>Employee profile fields</summary>
+<p>Customize information captured for each employee. Core fields like name, code, department and contact are always available.</p>
+<div id="customFieldList"></div>
+<div class="grid">
+<div><label>New field label</label><input id="customFieldLabel" placeholder="e.g., Shift"></div>
+<div><label>Type</label><select id="customFieldType"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option></select></div>
+<div><label>Options (dropdown only, comma separated)</label><input id="customFieldOptions" placeholder="Day, Night"></div>
+<div><label><input id="customFieldRequired" type="checkbox" style="width:auto;min-height:0"> Required during employee creation</label><button class="secondary" id="addCustomField" type="button">Add field</button></div>
+</div></details>
+<details class="advanced"><summary>Performance management defaults</summary><div class="grid">
+<div><label>Review cycle</label><select id="settingsReviewCycle"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="annual">Annual</option></select></div>
+<div><label>Review notice (days)</label><input id="settingsReviewDays" type="number" min="0" max="90" value="14"></div>
+<div><label>Financial year begins in month</label><select id="settingsFiscalMonth"><option value="1">January</option><option value="4">April</option><option value="7">July</option><option value="10">October</option></select></div>
+</div><p><small>These are configurable defaults; existing performance cycles remain intact unless explicitly changed.</small></p></details>
+<details class="advanced"><summary>Learning & recurring training defaults</summary><div class="grid">
+<div><label>Default training due days</label><input id="settingsTrainingDue" type="number" min="0" max="365" value="14"></div>
+<div><label class="row" style="margin-top:26px"><input type="checkbox" id="settingsTrainingAuto" style="width:auto;min-height:0"> Allow scheduled training assignment runs</label><small>Requires the private application's TRAINING_WORKER_ENABLED setting. Manual preview and Run Now remain available.</small></div>
+</div></details>
+<br><button id="saveSettings">Save company settings</button><p id="settingsSaved" class="muted" aria-live="polite"></p></div>
+<div class="card"><h2>Visual branding</h2><p>Optional: extract brand colors from the company website, review and apply them after approval.</p></div>
 <div class="card"><h1>Company branding</h1><p>Apply a company's visual identity without editing code. Preview colors collected from public website HTML and stylesheets, review contrast, and approve the palette before applying it throughout the application.</p>
 <div class="notice">Your data stays in your organization's own environment. This feature reads public webpage styling only and does not collect login details, private pages or employee information.</div>
 <div class="grid">
@@ -189,9 +229,9 @@ tr:hover td{background:#FBFCFD}
 <div><label>Company / workspace name</label><input id="brandName" placeholder="Company name"></div>
 <div><label>Primary color</label><input id="brandPrimary" type="color" value="#087b81"><label>Accent color</label><input id="brandAccent" type="color" value="#66c6ae"></div>
 </div>
-<h3>Live preview</h3><div id="brandStatus" class="review-status">Default Rengy branding is active.</div>
+<h3>Live preview</h3><div id="brandStatus" class="review-status">Default PMS branding is active.</div>
 <div id="brandPalette" class="theme-preview"></div>
-<div class="row"><button id="saveBrand">Approve & apply to all screens</button><button class="secondary" id="resetBrand">Reset to Rengy defaults</button></div>
+<div class="row"><button id="saveBrand">Approve & apply to all screens</button><button class="secondary" id="resetBrand">Reset to PMS defaults</button></div>
 <p><small>Automatically suggested colors are not applied until an administrator approves them. Color settings affect presentation only, not employee data or authorization.</small></p></div></section>
 </div></main>
 <script>
@@ -219,7 +259,7 @@ function option(sel,value,label){const el=document.createElement('option');el.va
 function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
 async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
 function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav [data-tab]').forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle('active',active);x.setAttribute('aria-current',active?'page':'false');});}
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='branding')execute(loadBrand);});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
  token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
@@ -427,7 +467,7 @@ async function listActions(){const a=await api('/intelligence/actions');renderTa
  return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
 }));}
 
-const defaultTheme={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE'};
+const defaultTheme={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE'};
 let committedTheme={...defaultTheme};
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
 function lum(hex){return rgb(hex).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);}
@@ -449,7 +489,7 @@ function paintTheme(theme){
   outer.append(box,txt);$('brandPalette').appendChild(outer);
  }
  const ratio=cr(primary,colorText(primary));
- $('brandStatus').textContent='Preview — '+(theme.brandName||'Rengy')+' · Primary contrast '+ratio.toFixed(1)+':1'+(ratio<4.5?' (review accessibility)':' (accessible for normal button text)');
+ $('brandStatus').textContent='Preview — '+(theme.brandName||'PMS')+' · Primary contrast '+ratio.toFixed(1)+':1'+(ratio<4.5?' (review accessibility)':' (accessible for normal button text)');
 }
 async function loadBrand(){
  const serverTheme=await api('/branding');
@@ -474,9 +514,9 @@ $('saveBrand').onclick=()=>execute(async()=>{
  status('Company branding saved and applied to this workspace');
 });
 $('resetBrand').onclick=()=>execute(async()=>{
- if(!window.confirm('Reset this workspace to default Rengy branding?'))return;
+ if(!window.confirm('Reset this workspace to default PMS branding?'))return;
  const saved=await api('/branding/reset',{method:'POST',data:{}});committedTheme={...defaultTheme,...saved};paintTheme(committedTheme);
- status('Rengy branding restored');
+ status('PMS branding restored');
 });
 
 })();

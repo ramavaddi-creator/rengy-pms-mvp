@@ -1,4 +1,4 @@
-/* Rengy static interactive demo API. Synthetic memory-only data; no remote HR system. */
+/* PMS static interactive demo API. Synthetic memory-only data; no remote HR system. */
 (()=>{'use strict';
 const data={
  employees:[
@@ -34,7 +34,7 @@ const data={
  {id:'A3',course_id:'C1',employee_id:'E6',assigned_by:'E0',due_date:'2026-12-05',status:'assigned',progress:0,created_at:'2026-12-01'}],
  assessments:[],ratings:[],growth:{},checkins:[],actions:[],imports:new Map(),
  settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
- branding:{brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE',website:''}
+ branding:{brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''}
 };
 let uid=800;
 function id(prefix){return prefix+(++uid);}
@@ -81,7 +81,7 @@ window.fetch=(original=>async(url,opts={})=>{
  if(path==='/employees')return json(data.employees);
  if(path==='/branding'&&method==='GET')return json(data.branding);
  if(path==='/branding'&&method==='PUT'){data.branding={...p};return json(data.branding);}
- if(path==='/branding/reset'&&method==='POST'){data.branding={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE',website:''};return json(data.branding);}
+ if(path==='/branding/reset'&&method==='POST'){data.branding={brandName:'PMS · Performance & Learning',primary:'#087B81',accent:'#66C6AE',website:''};return json(data.branding);}
  if(path==='/branding/inspect')return fail('Public static demo cannot inspect websites. Use manual colors here; website analysis works in the private PMS deployment.',422);
  if(path==='/intelligence/overview')return json({employees:{total:data.employees.length,active:data.employees.length},training:{
  assigned:data.assignments.length,completed:data.assignments.filter(a=>a.status==='completed').length,overdue:data.assignments.filter(a=>a.status!=='completed'&&a.due_date<'2026-12-11').length},
