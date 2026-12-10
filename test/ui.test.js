@@ -54,3 +54,17 @@ test('product help is available on both app and demo and links to each screen',(
    assert.ok(help.includes('id="'+section+'"'),section);
  }
 });
+
+test('AI coaching, evidence, task impact, private uploads and operator controls have visible mobile UI',()=>{
+ for(const path of ['public/index.html','demo/index.html']){
+  const html=fs.readFileSync(path,'utf8');
+  for(const id of ['goalCreate','proofSubmit','proofFileInput','compareBtn','outcomeCreate','myCheckScore',
+   'outcomeReview','coachAnalyze','coachConsent','opsRefresh','opsIncidents','wfEventType','lessonMedia',
+   'mediaCourse','mediaList','proofRecords','proofAttachments'])
+   assert.ok(html.includes('id="'+id+'"'),id+' missing in '+path);
+  assert.match(html,/No appraisal or HR action is made automatically/);
+ }
+ const shim=fs.readFileSync('demo/demo-api.js','utf8');
+ for(const endpoint of ['/agent/consent','/ops/health','/learning-evidence/evidence','/evidence-files/status'])
+  assert.ok(shim.includes(endpoint),'Demo path '+endpoint+' missing');
+});

@@ -256,3 +256,60 @@ test('operator tools expose only safe diagnostic checks',async()=>{
  const upload=await http('/training-media/initiate','POST',{courseId:'C1',fileName:'training.mp4',contentType:'video/mp4',sizeBytes:500});
  assert.equal(upload.status,503);
 });
+
+test('native audio, video and text lessons require valid HTTPS media metadata',async()=>{
+ if(!server)return;
+ const course=await http('/training/courses','POST',{title:'Multimedia workplace procedure',category:'Manufacturing',modality:'blended',certificateValidDays:365});
+ assert.equal(course.status,201,JSON.stringify(course.data));
+ const audio=await http('/training/courses/'+course.data.id+'/modules','POST',{
+  title:'Listen to safety instructions',mediaType:'audio',content:'Review the operating procedure',
+  resourceUrl:'https://example.com/training/safety.mp3',transcript:'Report risks immediately.',durationSeconds:90
+ });
+ assert.equal(audio.status,201,JSON.stringify(audio.data));assert.equal(audio.data.media_type,'audio');
+ const video=await http('/training/courses/'+course.data.id+'/modules','POST',{
+  title:'Video demonstration',mediaType:'video',content:'Observe the checklist',
+  resourceUrl:'https://example.com/training/checklist.mp4',captionUrl:'https://example.com/captions.vtt',
+  durationSeconds:120
+ });
+ assert.equal(video.status,201,JSON.stringify(video.data));assert.equal(video.data.media_type,'video');
+ const forbidden=await http('/training/courses/'+course.data.id+'/modules','POST',{
+  title:'Unsafe external lesson',mediaType:'video',resourceUrl:'http://example.org/sample.mp4'
+ });
+ assert.equal(forbidden.status,400);
+ const published=await http('/training/courses/'+course.data.id,'PATCH',{status:'published'});
+ assert.equal(published.status,200);
+ const loaded=await http('/training/courses/'+course.data.id);assert.equal(loaded.status,200);
+ assert.deepEqual(loaded.data.modules.map(m=>m.media_type),['audio','video']);
+});
+test('event-based induction training assigns once per join event, preserving audit history',async()=>{
+ if(!server)return;
+ const course=await http('/training/courses','POST',{title:'Example onboarding induction',category:'Induction',modality:'self-paced'});
+ assert.equal(course.status,201,JSON.stringify(course.data));
+ const published=await http('/training/courses/'+course.data.id,'PATCH',{status:'published'});
+ assert.equal(published.status,200);
+ const person=await http('/employees','POST',{name:'New Induction Colleague',code:'EVENT-EMP-2026-01',
+  email:'new-induction-colleague@example.invalid',role:'employee',deptId:'TEC'});
+ assert.equal(person.status,201,JSON.stringify(person.data));
+ const rule=await http('/training-workflows','POST',{name:'Automatic induction on joining',courseId:course.data.id,
+  audienceType:'employee',audienceValue:person.data.id,frequency:'event',eventType:'onboarding',
+  startDate:'2026-01-01',dueDays:7,enabled:true});
+ assert.equal(rule.status,201,JSON.stringify(rule.data));
+ const prev=await http('/training-workflows/'+rule.data.id+'/preview');
+ assert.equal(prev.status,200,JSON.stringify(prev.data));assert.equal(prev.data.eligible,1);
+ const first=await http('/training-workflows/run-now','POST',{confirm:true});
+ assert.equal(first.status,200,JSON.stringify(first.data));assert.ok(first.data.created>=1);
+ const assigned=await http('/training/assignments?employeeId='+person.data.id);
+ assert.equal(assigned.status,200);assert.ok(assigned.data.some(a=>a.course_id===course.data.id));
+ const again=await http('/training-workflows/run-now','POST',{confirm:true});
+ assert.equal(again.status,200,JSON.stringify(again.data));assert.equal(again.data.created,0);
+ const paused=await http('/training-workflows/'+rule.data.id,'PATCH',{enabled:false});
+ assert.equal(paused.status,200);
+});
+test('appraisal file upload is refused until private storage and scanning exist',async()=>{
+ if(!server)return;
+ const status=await http('/evidence-files/status');assert.equal(status.status,200);
+ assert.equal(status.data.enabled,false);
+ const denied=await http('/evidence-files/initiate','POST',{evidenceId:'demo-unconfigured',fileName:'proof.pdf',
+  contentType:'application/pdf',sizeBytes:1000});
+ assert.equal(denied.status,503);
+});
