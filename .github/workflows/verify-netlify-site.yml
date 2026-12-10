@@ -1,0 +1,23 @@
+name: Verify temporary PMS Netlify site
+on:
+  push:
+    branches: [feature/ai-smart-import-training-pms]
+    paths: ['.github/workflows/verify-netlify-site.yml']
+permissions:
+  contents: read
+jobs:
+  check-public-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify demo homepage responds and contains PMS
+        run: |
+          curl -fsSL --retry 2 --retry-delay 2 --max-time 30 'https://bespoke-tapioca-40edae.netlify.app/' -o /tmp/pms.html
+          grep -q 'class="brand-name">PMS' /tmp/pms.html
+      - name: Verify searchable help is deployed
+        run: |
+          curl -fsSL --retry 2 --retry-delay 2 --max-time 30 'https://bespoke-tapioca-40edae.netlify.app/help.html' -o /tmp/help.html
+          grep -q 'id="search"' /tmp/help.html
+      - name: Show verified demo location
+        run: |
+          echo 'Verified URL: https://bespoke-tapioca-40edae.netlify.app/' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Help: https://bespoke-tapioca-40edae.netlify.app/help.html' >> "$GITHUB_STEP_SUMMARY"
