@@ -159,3 +159,100 @@ test('manager sees only direct reports in training review queue',async()=>{
  assert.equal(company.status,200);
  assert.equal(company.data.companyName,'Example Manufacturing Co');
 });
+
+test('explicit HR administrator rights are not inferred from executive department',()=>{
+ const {isAdmin}=require('../src/middleware/auth');
+ assert.equal(isAdmin({dept:'EXEC',role:'employee',isHRAdmin:false}),false);
+ assert.equal(isAdmin({dept:'OPS',role:'manager',isHRAdmin:true}),true);
+});
+test('organization reporting supports indirect managers and rejects cycles',async()=>{
+ if(!server)return;
+ const list=(await http('/employees')).data;
+ const manager=list.find(x=>x.role==='manager'&&x.email&&!x.isHRAdmin);
+ assert.ok(manager,'Sample manager expected');
+ const mid=await http('/employees','POST',{name:'Intermediate Manager',code:'PMS-MID-2026',email:'mid-manager@example.invalid',
+  role:'manager',deptId:manager.dept,managerId:manager.id});
+ assert.equal(mid.status,201,JSON.stringify(mid.data));
+ const child=await http('/employees','POST',{name:'Field Team Member',code:'PMS-FIELD-2026',email:'field-member@example.invalid',
+  role:'employee',deptId:manager.dept,managerId:mid.data.id});
+ assert.equal(child.status,201,JSON.stringify(child.data));
+ const login=await http('/auth/login-password','POST',{email:manager.email,password:process.env.SEED_DEMO_PASSWORD},null);
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ const access=await http('/employees/'+child.data.id,'GET',undefined,login.data.token);
+ assert.equal(access.status,200,JSON.stringify(access.data));
+ const tree=await http('/employees/org-chart','GET',undefined,login.data.token);
+ assert.equal(tree.status,200);assert.ok(tree.data.nodes.some(n=>n.id===child.data.id));
+ const cycle=await http('/employees/'+mid.data.id,'PATCH',{managerId:child.data.id});
+ assert.equal(cycle.status,400,JSON.stringify(cycle.data));
+});
+test('approved cascading employee goal is linked to measurable KPI',async()=>{
+ if(!server)return;
+ const company=await http('/goals','POST',{title:'Increase operational quality',level:'organization',
+  cycle:'Q3 FY26',weight:100,target:100,unit:'%'});
+ assert.equal(company.status,201,JSON.stringify(company.data));
+ const approved=await http('/goals/'+company.data.id+'/approve','POST',{});
+ assert.equal(approved.status,200);
+ const employee=(await http('/employees')).data.find(e=>e.code==='PMS-FIELD-2026');
+ assert.ok(employee);
+ const individual=await http('/goals','POST',{title:'Inspect before dispatch',level:'employee',cycle:'Q3 FY26',
+  parentId:company.data.id,employeeId:employee.id,departmentId:employee.dept,target:95,weight:30,unit:'%'});
+ assert.equal(individual.status,201,JSON.stringify(individual.data));
+ const approve=await http('/goals/'+individual.data.id+'/approve','POST',{});
+ assert.equal(approve.status,200);
+ const kpi=await http('/goals/'+individual.data.id+'/kpis','POST',{title:'Daily inspection compliance',target:95,weight:30,unit:'%'});
+ assert.equal(kpi.status,201,JSON.stringify(kpi.data));
+ const list=await http('/goals?cycle=Q3%20FY26');
+ assert.equal(list.status,200,JSON.stringify(list.data));
+ assert.ok(list.data.some(g=>g.id===individual.data.id));
+ const comparison=await http('/goals/comparison/'+employee.id+'?previous=Q2%20FY26&current=Q3%20FY26');
+ assert.equal(comparison.status,200,JSON.stringify(comparison.data));
+ assert.equal(comparison.data.unmatched,1);
+});
+test('continuous appraisal evidence can update a KPI only after independent approval',async()=>{
+ if(!server)return;
+ const kpi=(await http('/kpis','GET',undefined,staffToken)).data[0];
+ const staged=await http('/learning-evidence/evidence','POST',{
+  title:'Verified service ticket outcome',employeeId:employee.id,sourceType:'email_upload',
+  description:'Forwarded corporate email reference, pending independent checking',
+  metricValue:21,kpiId:kpi.id,sourceReference:'https://example.org/private-example'},staffToken);
+ assert.equal(staged.status,201,JSON.stringify(staged.data));
+ assert.equal(staged.data.authenticity,'unverified');
+ const declined=await http('/learning-evidence/evidence/'+staged.data.id+'/review','POST',{decision:'approved',updateKpi:true},staffToken);
+ assert.equal(declined.status,403);
+ const reviewed=await http('/learning-evidence/evidence/'+staged.data.id+'/review','POST',{decision:'approved',updateKpi:true});
+ assert.equal(reviewed.status,200,JSON.stringify(reviewed.data));assert.equal(reviewed.data.updatedKpi,true);
+ const history=await http('/kpis/'+kpi.id+'/history','GET',undefined,staffToken);
+ assert.equal(history.status,200);assert.equal(Number(history.data[0].observed_actual),21);
+});
+test('training outcomes measure baseline to reviewed task results and pre/post checks',async()=>{
+ if(!server)return;
+ const assignments=(await http('/training/assignments','GET',undefined,staffToken)).data;
+ const a=assignments.find(x=>x.title==='Demo induction');assert.ok(a,'Previously assigned sample training is expected');
+ const task=await http('/learning-evidence/assignments/'+a.id+'/tasks','POST',{
+  title:'Apply new safety checklist',metricName:'Process deviations per shift',metricUnit:'count',
+  baseline:20,target:10,direction:'lower'});
+ assert.equal(task.status,201,JSON.stringify(task.data));
+ const submitted=await http('/learning-evidence/tasks/'+task.data.id+'/submit','POST',{
+  actual:12,evidenceNote:'Observed deviations from sampled shift audit'},staffToken);
+ assert.equal(submitted.status,200);assert.equal(submitted.data.status,'submitted');
+ const approved=await http('/learning-evidence/tasks/'+task.data.id+'/review','POST',{decision:'verified'});
+ assert.equal(approved.status,200);assert.equal(approved.data.improvementPercent,40);
+ const before=await http('/learning-evidence/assignments/'+a.id+'/learning-checks','POST',{phase:'before',score:54,evidenceNote:'Initial knowledge check'},staffToken);
+ const after=await http('/learning-evidence/assignments/'+a.id+'/learning-checks','POST',{phase:'after',score:82,evidenceNote:'Knowledge check after practice'},staffToken);
+ assert.equal(before.status,201);assert.equal(after.status,201);
+ const verified=await http('/learning-evidence/learning-checks/'+after.data.id+'/verify','POST',{reviewNote:'Reviewed evidence and assessment results'});
+ assert.equal(verified.status,200,JSON.stringify(verified.data));
+ const impact=await http('/learning-evidence/impact/'+employee.id);
+ assert.equal(impact.status,200,JSON.stringify(impact.data));assert.ok(impact.data.verifiedTaskOutcomes.some(t=>t.id===task.data.id));
+ const agent=await http('/agent/coach/'+employee.id+'?previous=Q2%20FY26&current=Q3%20FY26');
+ assert.equal(agent.status,200,JSON.stringify(agent.data));assert.equal(agent.data.modelUsed,false);
+});
+test('operator tools expose only safe diagnostic checks',async()=>{
+ if(!server)return;
+ const denied=await http('/ops/incidents','GET',undefined,staffToken);assert.equal(denied.status,403);
+ const health=await http('/ops/health');assert.equal(health.status,200);assert.equal(health.data.database,'healthy');
+ const list=await http('/ops/incidents');assert.equal(list.status,200);
+ const media=await http('/training-media/status');assert.equal(media.status,200);assert.equal(media.data.enabled,false);
+ const upload=await http('/training-media/initiate','POST',{courseId:'C1',fileName:'training.mp4',contentType:'video/mp4',sizeBytes:500});
+ assert.equal(upload.status,503);
+});
