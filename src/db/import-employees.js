@@ -2,7 +2,7 @@ const XLSX = require('xlsx');
 const bcrypt = require('bcryptjs');
 const pool = require('./pool');
 
-const DEFAULT_PASSWORD = 'Welcome@Rengy2026'; // everyone imported shares this until they change it
+const DEFAULT_PASSWORD = null; // imported employees must receive separately provisioned credentials
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function slugCode(name, existingCodes) {
@@ -36,7 +36,7 @@ async function importEmployees(filePath) {
     )).rows[0];
     let nextNum = maxCodeRow ? parseInt(maxCodeRow.code.match(/RNG-(\d+)/)[1], 10) + 1 : 2001;
 
-    const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+    const passwordHash = null;
     const emailToId = new Map();
     const pendingManagerLinks = []; // { employeeId, managerEmail }
     const deptHeadCandidates = []; // { deptId, employeeId }
@@ -63,16 +63,16 @@ async function importEmployees(filePath) {
       }
       if (!deptId) { skipped++; skipReasons.push(`Skipped ${email} — no department given.`); continue; }
 
-      const role = ['employee', 'manager', 'ceo'].includes(String(row['Role'] || '').trim().toLowerCase())
+      const role = ['employee', 'manager'].includes(String(row['Role'] || '').trim().toLowerCase())
         ? String(row['Role']).trim().toLowerCase() : 'employee';
-      const isHRAdmin = /^y/i.test(String(row['HR Admin (yes/no)'] || ''));
+      const isHRAdmin = false; // employee-import files never grant administrator privileges
       const code = 'RNG-' + (nextNum++);
 
       const result = await client.query(
         `INSERT INTO employees (id, code, name, email, phone, password_hash, dept_id, role, is_hr_admin, designation, location, join_date, employment_type)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (email) DO UPDATE SET
-           name=$3, phone=$5, dept_id=$7, role=$8, is_hr_admin=$9, designation=$10, location=$11, join_date=$12, employment_type=$13
+           name=$3, phone=$5, dept_id=$7, role=CASE WHEN employees.is_hr_admin THEN employees.role ELSE $8 END, is_hr_admin=employees.is_hr_admin, designation=$10, location=$11, join_date=$12, employment_type=$13
          RETURNING id, (xmax = 0) AS inserted`,
         [code, code, name, email, String(row['Phone'] || ''), passwordHash, deptId, role, isHRAdmin,
           String(row['Designation'] || ''), String(row['Location'] || ''),
@@ -115,8 +115,7 @@ async function importEmployees(filePath) {
     if (unresolvedManagers.length) {
       console.log(`Manager emails that didn't match any imported employee: ${[...new Set(unresolvedManagers)].join(', ')}`);
     }
-    console.log(`\nEveryone imported can log in with password: ${DEFAULT_PASSWORD}`);
-    console.log('(or via OTP flow, code 1234, once that is wired to a real SMS/email provider)');
+    console.log('\nImported staff accounts have no password; provision credentials securely before login.');
   } finally {
     client.release();
     await pool.end();

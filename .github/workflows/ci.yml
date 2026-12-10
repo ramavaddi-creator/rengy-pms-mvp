@@ -1,0 +1,41 @@
+name: PMS performance & learning CI
+on:
+  push:
+    branches: [main, feature/ai-smart-import-training-pms]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rengy_pms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rengy_pms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rengy_pms
+      INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rengy_pms
+      JWT_SECRET: integration-secret-long-and-unique-for-tests-123456789
+      SEED_DEMO_PASSWORD: SafeDemoPassword2026!
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm run migrate
+      - run: npm run seed
+      - run: npm test
+      - run: node scripts/ui-smoke.js

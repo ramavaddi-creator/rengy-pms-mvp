@@ -1,0 +1,51 @@
+name: Create temporary claimable PMS Netlify demo
+on:
+  push:
+    branches: [feature/ai-smart-import-training-pms]
+    paths:
+      - '.github/workflows/netlify-anonymous.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy sample-data site without credentials
+        env:
+          CI: 'true'
+        run: |
+          npx --yes netlify-cli@latest deploy --allow-anonymous --prod --no-build --dir=demo --json > /tmp/anonymous-netlify.json
+          node - <<'NODE'
+          const fs=require('fs');
+          const j=JSON.parse(fs.readFileSync('/tmp/anonymous-netlify.json','utf8'));
+          const raw=j.site_url||j.deploy_url||j.url||j.deployUrl;
+          if(!raw||!/^https?:\/\//i.test(raw))throw Error('Netlify did not return a site URL');
+          const url=raw.replace(/^http:/,'https:');
+          if(!j.claim_url)throw Error('Netlify deployment is not claimable');
+          fs.writeFileSync('netlify-claim.txt','Demo URL: '+url+'\nClaim URL: '+j.claim_url+'\nSite ID: '+j.site_id+'\n\nClaim ownership in the Netlify account within one hour. After claiming, configure NETLIFY_SITE_ID and NETLIFY_AUTH_TOKEN for continuous GitHub Actions previews.\n',{mode:0o600});
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+           '### Netlify demo deployed from GitHub\n\n**Temporary live URL:** '+url+
+           '\n\nDownload the claim-link artifact from this workflow run. Claim the site promptly; Netlify deletes unclaimed anonymous deployments after one hour. No real employee data is present.\n');
+          console.log('PMS_TEMPORARY_DEMO_URL='+url);
+          NODE
+      - name: Check public home page after production deploy
+        run: |
+          code=$(curl -sSL -o /tmp/pms-landing.html -w '%{http_code}' --max-time 25 "$(sed -n 's/^Demo URL: //p' netlify-claim.txt)")
+          echo "Netlify public HTTP status: $code"
+          if [ "$code" = '200' ] && grep -q 'class="brand-name">PMS' /tmp/pms-landing.html; then
+            echo 'External HTTP verification: PASSED' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'External HTTP verification: NOT YET PUBLIC (status '"$code"'). Site needs claiming and visibility checks.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Provide ownership claim details
+        uses: actions/upload-artifact@v4
+        with:
+          name: claim-pms-netlify-site
+          path: netlify-claim.txt
+          retention-days: 1

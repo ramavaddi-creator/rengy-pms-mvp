@@ -68,7 +68,7 @@ const KPI_TEMPLATES = {
   HRF: [{ t: 'Attrition rate', u: '%', target: 12, w: 35, lowerBetter: true }, { t: 'Hiring TAT', u: 'days', target: 25, w: 30, lowerBetter: true }, { t: 'Books closure TAT', u: 'days', target: 5, w: 35, lowerBetter: true }],
 };
 const DESIGNATIONS = { employee: ['Associate', 'Executive', 'Senior Executive', 'Analyst'], manager: ['Department Head', 'Team Lead'] };
-const DEFAULT_PASSWORD = 'Rengy@123';
+const DEFAULT_PASSWORD = process.env.SEED_DEMO_PASSWORD;
 
 function achievementPct(k) {
   const pct = k.lowerBetter ? (k.target / Math.max(k.actual, 0.01)) * 100 : (k.actual / k.target) * 100;
@@ -82,6 +82,8 @@ function weightedScorePct(kpis) {
 function suggestedRating(pct) { if (pct >= 110) return 5; if (pct >= 95) return 4; if (pct >= 80) return 3; if (pct >= 60) return 2; return 1; }
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is forbidden in production');
+  if (!DEFAULT_PASSWORD || DEFAULT_PASSWORD.length < 12) throw new Error('Set SEED_DEMO_PASSWORD (12+ characters) to generate sample employees');
   const client = await pool.connect();
   try {
     const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
@@ -102,7 +104,7 @@ async function seed() {
     console.log('Seeding employees (Employee Master)...');
     const employees = [{
       id: 'E0', code: 'RNG-1000', name: 'Admin CEO', dept: 'EXEC', role: 'ceo',
-      email: 'ceo@rengy.in', phone: '+91 90000 10000', designation: 'Founder & CEO',
+      email: 'admin@pms-demo.example', phone: '+91 90000 10000', designation: 'Founder & CEO',
       location: 'Hyderabad', joinDate: '2021-01-05', employmentType: 'Full-time', isHRAdmin: true
     }];
     let n = 1001;
@@ -129,10 +131,10 @@ async function seed() {
     // Insert employees first without manager_id (self-reference resolved after)
     for (const e of employees) {
       await client.query(
-        `INSERT INTO employees (id, code, name, email, phone, password_hash, dept_id, role, is_hr_admin, designation, location, join_date, employment_type)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        `INSERT INTO employees (id, code, name, email, phone, password_hash, dept_id, role, is_hr_admin, designation, location, join_date, employment_type, password_reset_required)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT (id) DO NOTHING`,
-        [e.id, e.code, e.name, e.email, e.phone, passwordHash, e.dept, e.role, e.isHRAdmin, e.designation, e.location, e.joinDate, e.employmentType]
+        [e.id, e.code, e.name, e.email, e.phone, passwordHash, e.dept, e.role, e.isHRAdmin, e.designation, e.location, e.joinDate, e.employmentType, process.env.NODE_ENV!=='test']
       );
     }
     // Wire up manager_id and department head_id

@@ -1,14 +1,7 @@
-const { Pool } = require('pg');
+const {Pool}=require('pg');
 require('dotenv').config();
-
-// Hosted Postgres providers (Neon, Render Postgres, Supabase, etc.) require SSL.
-// node-postgres doesn't always parse "?sslmode=require" from the connection
-// string reliably, so we detect a non-local host and enable SSL explicitly.
-const isLocal = (process.env.DATABASE_URL || '').includes('localhost') || (process.env.DATABASE_URL || '').includes('127.0.0.1');
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: isLocal ? false : { rejectUnauthorized: false },
-});
-
-module.exports = pool;
+const url=process.env.DATABASE_URL||'';
+if(!url)throw Error('DATABASE_URL is required');
+const local=/^postgres(ql)?:\/\/[^@]+@(localhost|127\.0\.0\.1)(:|\/)/i.test(url);
+const pool=new Pool({connectionString:url,ssl:local?false:{rejectUnauthorized:true,...(process.env.PG_CA_CERT?{ca:process.env.PG_CA_CERT.replace(/\\n/g,'\n')}:{} )},max:10,connectionTimeoutMillis:8000});
+module.exports=pool;
