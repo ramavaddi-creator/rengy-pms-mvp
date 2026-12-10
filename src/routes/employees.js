@@ -4,7 +4,7 @@ const { requireAuth, requireRole, canAccessEmployee } = require('../middleware/a
 const router = express.Router();
 
 // Public-ish directory for the login screen — trimmed fields only.
-router.get('/directory', requireAuth, async (req, res) => {
+router.get('/directory', requireAuth, requireRole('admin'), async (req, res) => {
   const search = `%${(req.query.search || '').toLowerCase()}%`;
   const r = await pool.query(
     `SELECT id, code, name, dept_id AS dept, role, is_hr_admin AS "isHRAdmin"

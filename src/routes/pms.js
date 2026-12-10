@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const pool = require('../db/pool');
 const { requireAuth, requireRole, isAdmin, canAccessEmployee } = require('../middleware/auth');
 const router = express.Router();
@@ -57,7 +58,7 @@ router.patch('/kpis/:id', async (req, res) => {
   const isOwner = kpi.employee_id === u.id;
   const isManagerOfDept = u.role === 'manager' && await canAccessEmployee(u, kpi.employee_id);
   const isAdmin = u.dept === 'EXEC' || u.isHRAdmin;
-  if (!isOwner && !isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'Not authorized' });
+  if (!isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'KPI actuals require manager validation' });
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
@@ -71,6 +72,49 @@ router.patch('/kpis/:id', async (req, res) => {
   res.json({ok:true});
 });
 
+// Employees can submit evidence; only an authorized manager/administrator can commit actuals.
+router.post('/kpis/:id/submissions',async(req,res)=>{
+  const k=(await pool.query('SELECT * FROM kpis WHERE id=$1',[req.params.id])).rows[0];
+  if(!k)return res.status(404).json({error:'KPI not found'});
+  if(k.employee_id!==req.user.id)return res.status(403).json({error:'Only KPI owner can submit'});
+  const actual=Number(req.body.actual),note=String(req.body.evidenceNote||'').trim();
+  if(!Number.isFinite(actual)||actual<0||actual>1e9||note.length<5)return res.status(400).json({error:'Valid actual and evidence note (5+ characters) required'});
+  const id=crypto.randomUUID();
+  await pool.query('INSERT INTO kpi_submissions(id,kpi_id,employee_id,proposed_actual,evidence_note) VALUES($1,$2,$3,$4,$5)',
+   [id,k.id,req.user.id,actual,note.slice(0,3000)]);
+  await pool.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+   [req.user.id,'kpi.proposed','kpi_submission',id,JSON.stringify({kpiId:k.id})]);
+  res.status(201).json({id,status:'proposed'});
+});
+router.get('/kpis/submissions',requireRole('manager','admin'),async(req,res)=>{
+  const employeeId=String(req.query.employeeId||'');
+  if(employeeId&&!await canAccessEmployee(req.user,employeeId))return res.status(403).json({error:'Not authorized'});
+  const isPrivileged=isAdmin(req.user);
+  const q=isPrivileged?'SELECT s.*,k.title FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id WHERE s.status=$1 ORDER BY s.created_at DESC LIMIT 300':
+    'SELECT s.*,k.title FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id JOIN employees e ON e.id=s.employee_id WHERE s.status=$1 AND e.manager_id=$2 ORDER BY s.created_at DESC LIMIT 300';
+  const r=await pool.query(q,isPrivileged?['proposed']:['proposed',req.user.id]);
+  res.json(employeeId?r.rows.filter(x=>x.employee_id===employeeId):r.rows);
+});
+router.post('/kpis/submissions/:id/review',requireRole('manager','admin'),async(req,res)=>{
+  const decision=req.body.decision;
+  if(!['approved','rejected'].includes(decision))return res.status(400).json({error:'Invalid decision'});
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   const row=(await client.query('SELECT s.*,k.actual AS old_actual FROM kpi_submissions s JOIN kpis k ON k.id=s.kpi_id WHERE s.id=$1 FOR UPDATE',[req.params.id])).rows[0];
+   if(!row||row.status!=='proposed'){await client.query('ROLLBACK');return res.status(409).json({error:'Submission unavailable'});}
+   if(!await canAccessEmployee(req.user,row.employee_id)||row.employee_id===req.user.id){await client.query('ROLLBACK');return res.status(403).json({error:'Not authorized'});}
+   if(decision==='approved'){
+    await client.query('UPDATE kpis SET actual=$1 WHERE id=$2',[row.proposed_actual,row.kpi_id]);
+    await client.query('INSERT INTO kpi_observations(kpi_id,employee_id,observed_actual,recorded_by,note,source) VALUES($1,$2,$3,$4,$5,$6)',
+     [row.kpi_id,row.employee_id,row.proposed_actual,req.user.id,row.evidence_note,'approved-submission']);
+   }
+   await client.query('UPDATE kpi_submissions SET status=$1,reviewed_by=$2,reviewed_at=now() WHERE id=$3',[decision,req.user.id,row.id]);
+   await client.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',
+    [req.user.id,'kpi.submission.review','kpi_submission',row.id,JSON.stringify({decision,kpiId:row.kpi_id})]);
+   await client.query('COMMIT');res.json({status:decision,updatedKpi:decision==='approved'});
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
+});
 router.get('/kpis/:id/history',async(req,res)=>{
   const k=(await pool.query('SELECT employee_id FROM kpis WHERE id=$1',[req.params.id])).rows[0];
   if(!k)return res.status(404).json({error:'KPI not found'});
@@ -135,7 +179,7 @@ router.get('/recognition', async (req, res) => {
   );
   res.json(r.rows);
 });
-router.post('/recognition', async (req, res) => {
+router.post('/recognition', requireRole('manager','admin'), async (req, res) => {
   const { employeeId, type, title, message, fileName, fileData } = req.body;
   if (!await canAccessEmployee(req.user, employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(

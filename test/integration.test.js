@@ -69,3 +69,16 @@ test('governed intelligence is paused by default and requires authorization',asy
  const scan=await http('/intelligence/scan','POST',{});assert.equal(scan.status,200);
  const stop=await http('/intelligence/settings','PUT',{enabled:false,maxActionsPerRun:5});assert.equal(stop.status,200);
 });
+
+test('employee KPI evidence requires manager review before actual changes',async()=>{
+ if(!server)return;
+ const kpis=await http('/kpis','GET',undefined,staffToken);assert.equal(kpis.status,200);
+ const k=kpis.data[0];assert.ok(k&&k.id);
+ const proposal=await http('/kpis/'+k.id+'/submissions','POST',{actual:17,evidenceNote:'Demo evidence for completed work'},staffToken);
+ assert.equal(proposal.status,201,JSON.stringify(proposal.data));
+ const denied=await http('/kpis/'+k.id,'PATCH',{actual:17},staffToken);assert.equal(denied.status,403);
+ const reviewed=await http('/kpis/submissions/'+proposal.data.id+'/review','POST',{decision:'approved'});
+ assert.equal(reviewed.status,200,JSON.stringify(reviewed.data));
+ const observations=await http('/kpis/'+k.id+'/history','GET',undefined,staffToken);
+ assert.equal(observations.status,200);assert.equal(Number(observations.data[0].observed_actual),17);
+});
