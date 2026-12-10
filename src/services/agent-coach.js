@@ -76,8 +76,12 @@ async function modelAdvice(summary){
   }
   if(!raw)return null;
   const parsed=JSON.parse(raw);if(!Array.isArray(parsed.actions))return null;
-  const safe=parsed.actions.slice(0,4).filter(x=>x&&typeof x.type==='string'&&typeof x.action==='string')
-   .map(x=>({type:String(x.type).slice(0,50),action:String(x.action).slice(0,350)}));
+  const allowed=new Set(['review_measurements','supervised_practice','evidence_review',
+   'measure_workplace_outcomes','insufficient_evidence','continue_measurement','skill_practice','set_followup']);
+  const prohibited=/\b(terminate|termination|fire|dismiss|sack|demote|demotion|punish|disciplin(e|ary)|salary|pay\s*cut|cut\s*pay|promot(e|ion)|layoff|furlough)\b/i;
+  const safe=parsed.actions.slice(0,4)
+   .filter(x=>x&&allowed.has(String(x.type||''))&&typeof x.action==='string'&&!prohibited.test(x.action))
+   .map(x=>({type:String(x.type),action:String(x.action).slice(0,350)}));
   return safe.length?safe:null;
  }catch(e){return null;}
 }
