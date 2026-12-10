@@ -1,7 +1,15 @@
 const express=require('express'),db=require('../db/pool');
 const {requireAuth,requireRole}=require('../middleware/auth');
 const {DEFAULT,validate,dbToApi}=require('../services/organization-config');
-const router=express.Router();router.use(requireAuth,requireRole('admin'));
+const router=express.Router();router.use(requireAuth);
+router.get('/company',async(req,res,next)=>{
+ try{
+  const r=await db.query('SELECT company_name,industry,timezone FROM organization_settings WHERE id=1');
+  const x=r.rows[0]||{};
+  res.json({companyName:x.company_name||'Your organization',industry:x.industry||'',timezone:x.timezone||'Asia/Kolkata'});
+ }catch(e){next(e);}
+});
+router.use(requireRole('admin'));
 router.get('/',async(req,res,next)=>{
  try{const r=await db.query('SELECT * FROM organization_settings WHERE id=1');res.json(dbToApi(r.rows[0]));}catch(e){next(e);}
 });

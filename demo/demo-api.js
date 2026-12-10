@@ -94,6 +94,7 @@ window.fetch=(original=>async(url,opts={})=>{
   const e=data.employees.find(x=>x.id===updatePerson[1]);if(!e)return fail('Employee not found',404);
   Object.assign(e,p,{dept:p.deptId||e.dept});return json(e);
  }
+ if(path==='/settings/company'&&method==='GET')return json({companyName:data.organizationSettings.companyName,industry:data.organizationSettings.industry,timezone:data.organizationSettings.timezone});
  if(path==='/settings'&&method==='GET')return json(data.organizationSettings);
  if(path==='/settings'&&method==='PUT'){data.organizationSettings={...p};return json(data.organizationSettings);}
  if(path==='/settings/template')return json(data.organizationSettings);
@@ -158,6 +159,7 @@ window.fetch=(original=>async(url,opts={})=>{
  const lesson=path.match(/^\/training\/courses\/([^/]+)\/modules$/);
  if(lesson&&method==='POST'){const m={...p,id:id('L'),course_id:lesson[1]};data.lessons.push(m);return json(m,201);}
  if(path==='/training/analytics'){return json({total:data.assignments.length,completed:data.assignments.filter(a=>a.status==='completed').length,overdue:data.assignments.filter(a=>a.status!=='completed'&&a.due_date<'2026-12-11').length,pending_verification:data.assignments.filter(a=>a.status==='submitted').length});}
+ if(path==='/training/team-assignments')return json(data.assignments.map(a=>({...a,employee_name:data.employees.find(e=>e.id===a.employee_id)?.name,course_title:data.courses.find(c=>c.id===a.course_id)?.title})));
  if(path==='/training/all-assignments')return json(data.assignments.map(a=>({...a,employee_name:data.employees.find(e=>e.id===a.employee_id)?.name,course_title:data.courses.find(c=>c.id===a.course_id)?.title})));
  if(path.startsWith('/training/assignments')&&method==='GET')return json(data.assignments.filter(x=>x.employee_id==='E0').map(a=>({...a,title:data.courses.find(c=>c.id===a.course_id)?.title})));
  if(path==='/training/assignments'&&method==='POST'){const a={id:id('A'),course_id:p.courseId,employee_id:p.employeeId,assigned_by:'E0',due_date:p.dueDate,status:'assigned',progress:0};data.assignments.push(a);return json(a,201);}

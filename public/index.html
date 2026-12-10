@@ -198,7 +198,7 @@ tr:hover td{background:#FBFCFD}
 <label>Employee</label><select id="assignEmployee"></select><label>Due date</label><input id="assignDue" type="date"><br><br><button id="assignBtn">Assign training</button></div>
 <div class="card admin-only"><h2>Training analytics</h2><div class="metrics" id="trainingMetrics"></div><br><button id="reloadAnalytics" class="secondary">Refresh analytics</button>
 <p><small>Assessment builder and manager verification are also available through the secured API.</small></p></div></div></details>
-<div class="card admin-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
+<div class="card verifier-only"><h2>Manager verification queue</h2><p>Employees submit course completion; an authorized manager verifies. This is not an automated HR determination.</p><div id="verifyTable" class="scroll"></div></div>
 <div class="card"><h2>My assigned learning</h2><div id="myTraining" class="scroll"></div><div id="quizPanel"></div></div>
 </section>
 <section id="performance" class="tab hidden">
@@ -272,7 +272,7 @@ tr:hover td{background:#FBFCFD}
 </div></main>
 <script>
 (function(){
-let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false,admin=false;
+let token='',currentBatch='',sourcePayload=null,preview=null,employees=[],courses=[],autoEnabled=false,admin=false,isVerifier=false;
 const $=id=>document.getElementById(id);
 function status(msg,bad){$('messages').textContent=msg;$('messages').className=bad?'errors':'notice';if(msg)setTimeout(()=>{if($('messages').textContent===msg)$('messages').textContent='';},9000);}
 async function api(path,opts){
@@ -298,12 +298,14 @@ function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.togg
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='import')execute(loadPeople);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
- token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
+ token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';isVerifier=admin||r.employee.role==='manager';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
+ document.querySelectorAll('.verifier-only').forEach(el=>el.classList.toggle('hidden',!isVerifier));
  document.querySelectorAll('.employee-only').forEach(el=>el.classList.toggle('hidden',admin));
  document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&!['training','performance'].includes(el.dataset.tab)));
  employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);
  allSelect('perfEmployee',opts);if(admin){tab('dashboard');await loadOverview();}else{tab('training');await loadTraining();}await loadBrand();
+ const company=await api('/settings/company');if(company.companyName&&company.companyName!=='Your organization')$('tenantName').textContent=company.companyName;
  status('Signed in');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
@@ -372,7 +374,8 @@ async function loadTraining(){
  }));
  const opts=courses.map(c=>[c.id,c.title+' ('+c.status+')']);allSelect('lessonCourse',opts);
  allSelect('assignCourse',courses.filter(c=>c.status==='published').map(c=>[c.id,c.title]));
- if(admin){await loadAnalytics();await loadVerification();await loadWorkflowControls();}
+ if(admin){await loadAnalytics();await loadWorkflowControls();}
+ if(isVerifier)await loadVerification();
  await loadMyTraining();
 }
 $('refreshTraining').onclick=()=>execute(loadTraining);
@@ -398,7 +401,7 @@ $('assignBtn').onclick=()=>execute(async()=>{
 async function loadAnalytics(){const a=await api('/training/analytics');$('trainingMetrics').replaceChildren();for(const k of ['total','completed','overdue','pending_verification'])metric('trainingMetrics',k.replace(/_/g,' '),a[k]);}
 $('reloadAnalytics').onclick=()=>execute(loadAnalytics);
 async function loadVerification(){
- const rows=await api('/training/all-assignments');
+ const rows=await api('/training/team-assignments');
  renderTable('verifyTable',['Employee','Course','Due','Progress','Status','Review'],rows.map(x=>{
   const button=document.createElement('button');button.textContent=x.status==='submitted'?'Verify completion':'—';
   button.disabled=x.status!=='submitted';button.className='secondary';
