@@ -112,7 +112,7 @@ window.fetch=(original=>async(url,opts={})=>{
  if(path==='/training-workflows'&&method==='GET')return json(data.trainingWorkflows.map(w=>({...w,course_title:data.courses.find(c=>c.id===w.course_id)?.title||'Unknown course'})));
  if(path==='/training-workflows'&&method==='POST'){
   const w={id:id('W'),name:p.name,course_id:p.courseId,audience_type:p.audienceType,audience_value:p.audienceValue,
-   frequency:p.frequency,start_date:p.startDate,due_days:p.dueDays,enabled:p.enabled===true,created_at:'2026-12-11'};
+   frequency:p.frequency,event_type:p.eventType||null,start_date:p.startDate,due_days:p.dueDays,enabled:p.enabled===true,created_at:'2026-12-11'};
   data.trainingWorkflows.push(w);return json(w,201);
  }
  if(path==='/training-workflows/run-now'&&method==='POST'){
@@ -141,7 +141,34 @@ window.fetch=(original=>async(url,opts={})=>{
   return json({workflowId:w.id,periodKey:w.start_date,dueDate:w.start_date,eligible:group.length,pending:group.filter(e=>!data.assignments.some(a=>a.course_id===w.course_id&&a.employee_id===e.id&&a.period_key===w.start_date)).length});
  }
 
- if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
+ if(path==='/learning-evidence/tasks'&&method==='GET'){
+  const employeeId=new URL(uri,location.href).searchParams.get('employeeId')||'E0';
+  return json(data.outcomeTasks.filter(t=>t.employee_id===employeeId).map(t=>({...t,
+   improvementPercent:t.actual==null?null:Math.round(100*(t.direction==='lower'?(t.baseline-t.actual)/t.baseline:(t.actual-t.baseline)/t.baseline))})));
+ }
+ const taskCreate=path.match(/^\/learning-evidence\/assignments\/([^/]+)\/tasks$/);
+ if(taskCreate&&method==='POST'){
+  const a=data.assignments.find(x=>x.id===taskCreate[1]);if(!a)return fail('Assignment not found',404);
+  const t={id:id('TASK'),employee_id:a.employee_id,assignment_id:a.id,title:p.title,metric_name:p.metricName,
+   baseline:p.baseline,target:p.target,direction:p.direction,actual:null,status:'assigned'};
+  data.outcomeTasks.push(t);return json(t,201);
+ }
+ const taskSubmit=path.match(/^\/learning-evidence\/tasks\/([^/]+)\/submit$/);
+ if(taskSubmit&&method==='POST'){
+  const t=data.outcomeTasks.find(x=>x.id===taskSubmit[1]);if(!t)return fail('Task not found',404);
+  t.actual=p.actual;t.evidence_note=p.evidenceNote;t.status='submitted';return json(t);
+ }
+ const taskReview=path.match(/^\/learning-evidence\/tasks\/([^/]+)\/review$/);
+ if(taskReview&&method==='POST'){
+  const t=data.outcomeTasks.find(x=>x.id===taskReview[1]);if(!t)return fail('Task not found',404);
+  t.status=p.decision;return json({status:p.decision});
+ }
+ const learningCheck=path.match(/^\/learning-evidence\/assignments\/([^/]+)\/learning-checks$/);
+ if(learningCheck&&method==='POST'){
+  const c={id:id('LC'),assignment_id:learningCheck[1],phase:p.phase,score:p.score,evidence_note:p.evidenceNote,selfReported:true};
+  data.learningChecks.push(c);return json(c,201);
+ }
+if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
  if(path==='/employees/org-chart')return json({nodes:data.employees.map(e=>({id:e.id,name:e.name,manager_id:e.managerId||null,dept_id:e.dept,role:e.role})),scope:'organization'});
  if(path==='/goals'&&method==='GET'){
   const cycle=new URL(uri,location.href).searchParams.get('cycle');
