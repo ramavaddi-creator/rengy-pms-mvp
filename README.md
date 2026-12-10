@@ -67,3 +67,16 @@ Use AI_PROVIDER=rules (default), AI_PROVIDER=gemini, AI_PROVIDER=openai, or AI_P
 ## Governed scheduled monitoring
 
 Set AUTOMATION_WORKER_ENABLED=true and AUTOMATION_MONITOR_INTERVAL_MINUTES=60 (minimum 15). The administrative automation switch must also be enabled; the STOP button pauses the scheduled worker. A PostgreSQL advisory lock prevents overlapping scheduled scans. Scans only produce auditable review proposals, never external HR actions. Use a dedicated worker and durable job queue before enterprise-scale deployment.
+
+
+## One-command isolated local demo (Docker)
+
+1. Copy .env.example to .env.
+2. Set three unique variables: JWT_SECRET (32+ chars), SEED_DEMO_PASSWORD (12+ chars), and DEMO_DB_PASSWORD (alphanumeric). Do not commit .env.
+3. Run: docker compose -f docker-compose.demo.yml up --build
+4. Open: http://localhost:4000
+5. Log in using the synthetic CEO account ceo@rengy.in and your SEED_DEMO_PASSWORD.
+
+This starts a local private PostgreSQL container, runs migrations, seeds fictional staff and starts the web application. The port is bound to 127.0.0.1 only. To reset ALL local demo records, run docker compose -f docker-compose.demo.yml down -v; this deletes the demo database volume.
+
+Do not expose this demo configuration on the public internet. It is not a substitute for production identity, encryption and tenant-security review.
