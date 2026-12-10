@@ -61,14 +61,15 @@ function dateValue(v){
  const s=clean(v);if(!s)return {value:null};
  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){
   const d=new Date(s+'T00:00:00Z');
-  return d.toISOString().slice(0,10)===s?{value:s}:{error:'Invalid date'};
+  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?{value:s}:{error:'Invalid date'};
  }
  const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
  if(!m)return {error:'Use YYYY-MM-DD or DD/MM/YYYY'};
  const a=Number(m[1]),b=Number(m[2]),y=Number(m[3]);
  if(a<=12&&b<=12&&a!==b)return {error:'Ambiguous date; use YYYY-MM-DD'};
  const day=a,month=b,iso=y+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)||new Date(iso+'T00:00:00Z').toISOString().slice(0,10)!==iso)return {error:'Invalid date'};
+ const normalized=new Date(iso+'T00:00:00Z');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)||Number.isNaN(normalized.getTime())||normalized.toISOString().slice(0,10)!==iso)return {error:'Invalid date'};
  return {value:iso};
 }
 function check(rows,mapping){
