@@ -10,7 +10,7 @@ test.before(async()=>{
  if(!process.env.INTEGRATION_DATABASE_URL)return;
  server=spawn(process.execPath,['src/server.js'],{cwd:root,env:{...process.env,DATABASE_URL:process.env.INTEGRATION_DATABASE_URL,PORT},stdio:'ignore'});
  for(let i=0;i<40;i++){try{const r=await fetch(BASE+'/api/health');if(r.ok)break;}catch(e){}await new Promise(r=>setTimeout(r,250));}
- const r=await http('/auth/login-password','POST',{email:'ceo@rengy.in',password:process.env.SEED_DEMO_PASSWORD},null);
+ const r=await http('/auth/login-password','POST',{email:'admin@pms-demo.example',password:process.env.SEED_DEMO_PASSWORD},null);
  assert.equal(r.status,200,JSON.stringify(r.data));token=r.data.token;
  const list=await http('/employees');
  employee=list.data.find(x=>x.role==='employee');
@@ -26,8 +26,8 @@ test('restricts employee record access',async()=>{
 });
 test('old fixed OTP cannot log in',async()=>{
  if(!server)return;
- const a=await http('/auth/request-otp','POST',{contact:'ceo@rengy.in'},null);assert.equal(a.status,503);
- const b=await http('/auth/verify-otp','POST',{contact:'ceo@rengy.in',employeeId:'E0',code:'1234'},null);assert.equal(b.status,401);
+ const a=await http('/auth/request-otp','POST',{contact:'admin@pms-demo.example'},null);assert.equal(a.status,503);
+ const b=await http('/auth/verify-otp','POST',{contact:'admin@pms-demo.example',employeeId:'E0',code:'1234'},null);assert.equal(b.status,401);
 });
 test('stages and commits flexible employee import',async()=>{
  if(!server)return;

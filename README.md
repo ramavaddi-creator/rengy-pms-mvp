@@ -1,6 +1,6 @@
-# Rengy Performance OS — v1.1 staging candidate
+# PMS · Performance & Learning — v1.1 staging candidate
 
-Rengy is a PostgreSQL-backed performance-management MVP with flexible employee import, training and development, and evidence-backed management intelligence.
+PMS is a PostgreSQL-backed performance-management MVP with flexible employee import, training and development, and evidence-backed management intelligence.
 
 **Status:** Working source candidate with automated tests. NOT approved for production employee data without security/privacy, access control and user-acceptance review.
 
@@ -22,7 +22,7 @@ Prerequisites: Node.js 20+, PostgreSQL 16+, npm.
 3. Run npm run migrate.
 4. With NODE_ENV=development, set SEED_DEMO_PASSWORD to a temporary 12+ character password and run npm run seed to populate synthetic data.
 5. Run npm start; open http://localhost:4000.
-6. Use demo login ceo@rengy.in and the chosen SEED_DEMO_PASSWORD.
+6. Use demo login admin@pms-demo.example and the chosen SEED_DEMO_PASSWORD.
 
 Never seed real customer production systems with test accounts. The sample seeder is disabled when NODE_ENV=production. Production requires a set CORS_ORIGINS and properly validated PostgreSQL TLS. Admin account passwords can be securely set with npm run admin:password using temporary ADMIN_BOOTSTRAP_EMAIL and ADMIN_BOOTSTRAP_PASSWORD (16+ characters), which must be removed afterward.
 
@@ -75,7 +75,7 @@ Set AUTOMATION_WORKER_ENABLED=true and AUTOMATION_MONITOR_INTERVAL_MINUTES=60 (m
 2. Set three unique variables: JWT_SECRET (32+ chars), SEED_DEMO_PASSWORD (12+ chars), and DEMO_DB_PASSWORD (alphanumeric). Do not commit .env.
 3. Run: docker compose -f docker-compose.demo.yml up --build
 4. Open: http://localhost:4000
-5. Log in using the synthetic CEO account ceo@rengy.in and your SEED_DEMO_PASSWORD.
+5. Log in using the synthetic CEO account admin@pms-demo.example and your SEED_DEMO_PASSWORD.
 
 This starts a local private PostgreSQL container, runs migrations, seeds fictional staff and starts the web application. The port is bound to 127.0.0.1 only. To reset ALL local demo records, run docker compose -f docker-compose.demo.yml down -v; this deletes the demo database volume.
 
@@ -86,3 +86,18 @@ Do not expose this demo configuration on the public internet. It is not a substi
 The static public demo (in demo/) uses only synthetic records and browser-local simulations. It does not expose the backend or connect to a database. GitHub Pages deployment is configured by .github/workflows/demo-pages.yml, but the repository owner must enable Pages in repository Settings → Pages and select GitHub Actions as its source. Verify a successful workflow before sharing a Pages URL.
 
 The private PMS has Company Branding (administrator only): enter a public HTTPS company website, inspect public HTML and same-origin CSS, review suggested primary and accent colors, adjust manually, and apply site-wide. Brand suggestions are audited and stored in the single-organization database. The extractor rejects internal IPs, nonstandard ports and non-public names. Company websites with inaccessible stylesheets require manual color selection. No employee information is sent to the target website.
+
+
+## One Settings page — configurable without code changes
+
+Administrators can update the company name, website, industry, contact details, address, timezone, fiscal year, custom employee fields, review-cycle defaults, default training due dates and recurring assignment policy. Settings can be exported as a plain JSON file and imported for review before saving. See config/company.example.json for a fictional template.
+
+The Employees screen provides a directory and direct Add/Edit form, with dynamically generated custom profile fields from Settings, in addition to Smart Import for spreadsheets. Employee profile data is auditable and new accounts receive no shared default password.
+
+## Simple recurring training workflow
+
+From Training, select a published course, the audience (everyone, one department or one employee), a start date, and a repeat cadence: once, monthly, quarterly, every six months, or annually. The completion deadline is configurable. Activate and preview a rule, then choose **Assign due training now**. The process creates unique assignments per course, employee and recurrence date; rerunning does not duplicate assignments. Past completions are retained.
+
+To allow timed runs instead of manual execution, enable Scheduled Training under Company Settings and set TRAINING_WORKER_ENABLED=true in the private deployment; set optional TRAINING_WORKER_INTERVAL_MINUTES to 60. No external notifications are sent automatically. Training completion follows employee submission and manager verification with optional passing assessment.
+
+The neutral PMS placeholder icon is an inline editable SVG (no proprietary brand). This repository's original GitHub slug remains unchanged; it is an infrastructure name, not a product brand.

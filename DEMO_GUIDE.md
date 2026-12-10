@@ -1,4 +1,4 @@
-# Rengy PMS — discovery call and demo guide
+# PMS — discovery call and demo guide
 
 **Goal:** demonstrate an adaptable performance + learning MVP, and learn the exact needs of manufacturing and marketing organizations. Do not describe it as a completed enterprise HRMS.
 
@@ -42,3 +42,8 @@ Ask about organization size, existing HR data formats, review cycle and scoring,
 Use the Company Branding tab on a private running instance: enter a publicly accessible company website, click Analyze website, review the palette and approve. Colors, action buttons, headers and visual accents update without changing employee data. For the public static sample, enter colors manually — real website fetching requires the private backend.
 
 The interface uses horizontal swipe tabs and stacked data cards at phone widths. Confirm the mobile display with an actual device before showing a customer.
+
+
+## Company configuration and repeat-training walkthrough
+
+Use **Settings** to enter a fictional company name, adjust color branding, and create a custom employee field (e.g. Shift). Export the example JSON. Open **Employees**, create a sample person and select that custom Shift field, or show spreadsheet mapping. Open **Training**, publish a course and configure a monthly refresher for a team. Preview the number of eligible staff, run the assignment once, then run again to verify no duplicates. Demonstrate learner submission and manager verification. No real employee records should be uploaded into public demonstrations.

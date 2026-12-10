@@ -104,7 +104,7 @@ async function seed() {
     console.log('Seeding employees (Employee Master)...');
     const employees = [{
       id: 'E0', code: 'RNG-1000', name: 'Admin CEO', dept: 'EXEC', role: 'ceo',
-      email: 'ceo@rengy.in', phone: '+91 90000 10000', designation: 'Founder & CEO',
+      email: 'admin@pms-demo.example', phone: '+91 90000 10000', designation: 'Founder & CEO',
       location: 'Hyderabad', joinDate: '2021-01-05', employmentType: 'Full-time', isHRAdmin: true
     }];
     let n = 1001;

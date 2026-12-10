@@ -1,5 +1,5 @@
 -- ============================================================
--- Rengy Performance OS — core schema
+-- PMS · Performance & Learning — core schema
 -- employees = Employee Master: the single source of truth other
 -- modules (recruitment, career, workforce mgmt) should read from.
 -- ============================================================

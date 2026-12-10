@@ -1,0 +1,30 @@
+{
+  "companyName": "Example Industries",
+  "website": "https://example.org",
+  "industry": "Manufacturing",
+  "contactEmail": "hr@example.org",
+  "contactPhone": "",
+  "address": "",
+  "timezone": "Asia/Kolkata",
+  "fiscalStartMonth": 4,
+  "employeeFields": [
+    {
+      "key": "shift",
+      "label": "Shift",
+      "type": "select",
+      "required": false,
+      "options": [
+        "Day",
+        "Night"
+      ]
+    }
+  ],
+  "performance": {
+    "cycleFrequency": "quarterly",
+    "reviewNoticeDays": 14
+  },
+  "training": {
+    "defaultDueDays": 14,
+    "autoAssignEnabled": false
+  }
+}
