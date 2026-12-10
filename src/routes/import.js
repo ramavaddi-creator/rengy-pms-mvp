@@ -37,6 +37,8 @@ router.post('/:id/commit',async(req,res,next)=>{
   const mapping=goodMapping({...b.field_mapping,...(req.body.mapping||{})},rows);
   const data=check(rows,mapping);
   if(data.errors.length){await client.query('ROLLBACK');return res.status(422).json({error:'Resolve import issues before committing',issues:data.errors,ready:data.ready});}
+  const configuredFields=(await client.query('SELECT employee_fields FROM organization_settings WHERE id=1')).rows[0]?.employee_fields||[];
+  const cleanKey=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const deptRows=(await client.query('SELECT id,name FROM departments')).rows;
   const departments=new Map(deptRows.map(d=>[d.name.toLowerCase(),d.id]));
   let created=0,updated=0;
@@ -56,9 +58,20 @@ router.post('/:id/commit',async(req,res,next)=>{
     [e.code||null,e.email||null,e.phone?e.phone.replace(/\D/g,''):null])).rows;
    if(matches.length>1)throw Error('Conflicting existing employees for '+e.name+'; resolve identity before import');
    let id;
+   const attributes={...e._extras};
+   for(const f of configuredFields){
+    const raw=Object.entries(e._extras).find(([key])=>cleanKey(key)===cleanKey(f.label)||cleanKey(key)===cleanKey(f.key));
+    if(!raw||!String(raw[1]||'').trim())continue;
+    const value=String(raw[1]).trim();
+    if(f.type==='select'&&!(f.options||[]).includes(value))throw Error('Custom field "'+f.label+'" has an invalid option');
+    if(f.type==='number'&&!Number.isFinite(Number(value)))throw Error('Custom field "'+f.label+'" needs a number');
+    if(f.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('Custom field "'+f.label+'" needs an ISO date');
+    attributes[f.key]=f.type==='number'?Number(value):value;
+    delete attributes[raw[0]];
+   }
    const fields=[e.name,e.email||null,e.phone||null,deptId,e.designation||null,e.location||null,e.joinDate||null,e.employmentType||null,
-    ['employee','manager','ceo'].includes((e.role||'').toLowerCase())?e.role.toLowerCase():null,
-    ['yes','true','1'].includes((e.isHRAdmin||'').toLowerCase()),JSON.stringify(e._extras)];
+    ['employee','manager'].includes((e.role||'').toLowerCase())?e.role.toLowerCase():null,
+    false,JSON.stringify(attributes)];
    if(matches.length){
     id=matches[0].id;
     await client.query("UPDATE employees SET name=$2,email=COALESCE($3,email),phone=COALESCE($4,phone),dept_id=COALESCE($5,dept_id),designation=COALESCE($6,designation),location=COALESCE($7,location),join_date=COALESCE($8,join_date),employment_type=COALESCE($9,employment_type),role=COALESCE($10,role),attributes=attributes||$12::jsonb WHERE id=$1",
@@ -66,7 +79,7 @@ router.post('/:id/commit',async(req,res,next)=>{
     updated++;
    }else{
     id='E-'+crypto.randomUUID();
-    const code=e.code||'RNG-'+crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase();
+    const code=e.code||'EMP-'+crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase();
     await client.query('INSERT INTO employees(id,code,name,email,phone,dept_id,designation,location,join_date,employment_type,role,attributes,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
      [id,code,fields[0],fields[1],fields[2],fields[3],fields[4],fields[5],fields[6],fields[7],fields[8]||'employee',fields[10],e.status==='exited'?'exited':'active']);
     created++;
@@ -87,7 +100,7 @@ router.post('/:id/commit',async(req,res,next)=>{
   await client.query('INSERT INTO audit_events(actor_id,action,entity_type,entity_id,metadata) VALUES($1,$2,$3,$4,$5)',[req.user.id,'import.commit','import_batch',b.id,JSON.stringify({created,updated,unresolvedManagerCount:unresolvedManagers.length})]);
   await client.query('COMMIT');
   res.json({ok:true,created,updated,unresolvedManagers,importBatchId:b.id});
- }catch(e){await client.query('ROLLBACK');if(/Invalid correction|Conflicting existing/.test(e.message))return res.status(422).json({error:e.message});next(e);}finally{client.release();}
+ }catch(e){await client.query('ROLLBACK');if(/Invalid correction|Conflicting existing|Custom field/.test(e.message))return res.status(422).json({error:e.message});next(e);}finally{client.release();}
 });
 router.get('/history',async(req,res,next)=>{
  try{const r=await db.query('SELECT id,source_name,status,imported_count,report,created_at,committed_at FROM import_batches ORDER BY created_at DESC LIMIT 40');res.json(r.rows);}catch(e){next(e);}
