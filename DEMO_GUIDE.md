@@ -47,3 +47,7 @@ The interface uses horizontal swipe tabs and stacked data cards at phone widths.
 ## Company configuration and repeat-training walkthrough
 
 Use **Settings** to enter a fictional company name, adjust color branding, and create a custom employee field (e.g. Shift). Export the example JSON. Open **Employees**, create a sample person and select that custom Shift field, or show spreadsheet mapping. Open **Training**, publish a course and configure a monthly refresher for a team. Preview the number of eligible staff, run the assignment once, then run again to verify no duplicates. Demonstrate learner submission and manager verification. No real employee records should be uploaded into public demonstrations.
+
+## Evidence-first product demo
+
+Use fictional employees, Q3/Q4 KPI comparisons, staged appraisal evidence, the manager verification button, before/after learning checks and a measured practical task. Emphasize that the static browser-only demonstration shows simulated data and has no connection to real corporate mailboxes, real model calls or private R2 uploads. AI output in the public demo is deterministic; live integrations require explicit access and independent testing.

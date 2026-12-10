@@ -1,4 +1,4 @@
-# PMS · Performance & Learning — v1.1 staging candidate
+# PMS · Performance & Learning — v1.2 evidence-first staging candidate
 
 PMS is a PostgreSQL-backed performance-management MVP with flexible employee import, training and development, and evidence-backed management intelligence.
 
@@ -107,3 +107,17 @@ The neutral PMS placeholder icon is an inline editable SVG (no proprietary brand
 - [User Manual](docs/USER_MANUAL.md) - comprehensive administrator, manager and employee workflows.
 - [Searchable Help Centre](demo/help.html) - built directly into the full application and the synthetic demo via **? Help** and section-specific links. Includes a **Print or save PDF** control.
 - [Netlify deployment configuration](NETLIFY_DEPLOY.md) - details on authorizing the safe GitHub Actions preview and obtaining its verified URL.
+
+## Release 1.2 — Measurable performance and learning
+
+- Multilevel employee reporting relationships and cycle-safe organization → department → employee goal cascading, with manager and HR approvals.
+- Continuous appraisal evidence: staged manual/email/document/metric references and independent manager approval before any KPI update. HMAC-signed corporate integration adapter provided, not connected to Gmail or Microsoft 365 by default.
+- Training uses text/audio/video/image/document lesson types; optional private R2 uploads require signed storage plus an independent antivirus scanner. Media interaction is NOT proof of learning.
+- Training transfer is measured using baseline knowledge checks, follow-up tasks with actual outputs and manager verification, and quarter-over-quarter comparable KPIs. Improved numbers do not establish causation.
+- Training recurrence: once, daily, weekly, fortnightly, monthly, quarterly, six-monthly, annual and organization events (onboarding, transfer, promotion, certification expiry).
+- Evidence-based agent proposals are governed, optional external AI coaching is disabled without explicit employee consent and company model configuration; no automated employment decisions.
+- Safe incident monitoring, diagnosis and an optional health watchdog that auto-resolves only confirmed recovered infrastructure alarms.
+- All customer data must be stored in dedicated deployments until multitenant architecture is designed and security-tested.
+- No production deployment, security penetration test, corporate mailbox OAuth, approved antivirus service or real R2 configuration has been verified. Public demo is fictional data only.
+
+Full architectural and acceptance boundaries: [release document](docs/RELEASE_1_2_ARCHITECTURE.md).

@@ -1,5 +1,5 @@
 # PMS - Performance & Learning | User Manual
-**Version:** 1.1 demo/staging candidate | **Updated:** 11 December 2026
+**Version:** 1.2 evidence-first demo/staging candidate | **Updated:** 11 December 2026
 
 > This manual covers the current feature branch. The public demonstration runs on fictional, browser-local employee data. The protected full application is Node.js/PostgreSQL-based and requires a separate private backend deployment, account provisioning, and database migrations. Neither environment should be used for customer HR records until security and acceptance checks are complete.
 
@@ -115,3 +115,25 @@ The public demo does not connect to the real PostgreSQL API; browser changes res
 The product includes searchable **Help** accessible from its navigation. The source manual is stored at `docs/USER_MANUAL.md`. The repository `README.md` provides deployment instructions and `DEMO_GUIDE.md` covers the demonstration flow.
 
 For deployment issues, consult the CI run in GitHub Actions and the Netlify preview workflow logs. Do not interpret a successful code commit as proof of a live deployment.
+
+## Release 1.2 — Evidence-first performance and verified learning
+
+**Goal hierarchy.** Under Goals & Reviews, administrators may propose and approve company and department objectives. Managers can propose aligned team and employee goals for authorized direct or indirect reports. Approved individual goals can receive KPI targets and weights. Employees do not acquire HR rights just because they work in an executive department.
+
+**Quarter comparisons.** In Goals & Reviews → Quarter-by-quarter performance evidence, select two cycles for the same employee. Comparable KPI title+unit pairs are compared using target-normalized achievement percentages. Missing or differently named metrics are not silently filled in. The output is a trend, not proof of why it changed.
+
+**Continuous appraisal evidence.** In Goals & Reviews → Continuous appraisal evidence inbox, enter an event's title, description, KPI, numeric observed value (optional), official reference URL and optional private file. The record is unverified until an independent manager approves. The specific Approve & update KPI action is required to change a KPI; closed cycles cannot be updated.
+
+**Approved email/document handling.** A corporate IT integration can send signed source events to the PMS HMAC webhook; it does not automatically access personal or corporate email without the organization's authorization and connector. Optional private PDF/email/image upload requires company R2 storage and independent malware scanning; files remain quarantined until a clean scan. An uploaded email is not assumed genuine merely because it is attached.
+
+**Learning outcomes.** In Training, a manager uses Assign measurable work tasks after training to define a practical outcome, baseline, target, and direction (higher/lower is better). Employee enters actual work result with evidence; manager independently verifies. A knowledge check may be recorded Before, After or at Follow-up; it is self-reported until manager verified. Improvement calculations do not prove causality.
+
+**Course formats.** Training creators may add text, audio, video, document or image lessons, transcripts and captions. The secure private-media upload panel only works after R2 and antivirus configuration. Hosted HTTPS audio/video is shown in mobile-friendly native browser players, but player events are user-reported interactions, not proof of learning.
+
+**Training workflow.** Under Repeat training, choose daily/weekly/fortnightly/monthly/quarterly/six-monthly/annual or On an employee event. Event triggers include onboarding, department changes, managerial promotion and certification nearing expiry. Preview eligible employees, then run; duplicate course/employee/period assignments are prevented. Automated execution requires explicit private-worker and company-level opt-in.
+
+**AI coaching.** Goals & Reviews → Measured AI coaching produces deterministic recommendations from metrics and independently verified tasks. External OpenAI/Gemini numeric-only advice requires both company configuration and employee opt-in. No salary, termination, discipline or promotion is decided by the model.
+
+**Self diagnostics.** Insights → Operational self-diagnostics shows incidents and suggested repair steps. Optional watchdog records configuration problems and may mark recovered database incidents resolved after a successful read-only probe. It cannot rewrite code, patch production or modify employee records.
+
+**Boundaries.** No production Gmail/Outlook sync, SCORM/xAPI LRS, SSO/MFA, full multi-company isolation, external notification gateway, load/pentest certification or production media scanner integration is included.
