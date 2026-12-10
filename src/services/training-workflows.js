@@ -26,6 +26,11 @@ function cycleDate(start,frequency,today=new Date().toISOString().slice(0,10)){
  if(slot>now)slot=nextMonth(base,(--index)*step);
  return index<0?null:slot;
 }
+function dateAtZone(timeZone='UTC',now=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
+  .formatToParts(now).filter(p=>['year','month','day'].includes(p.type)).map(p=>[p.type,p.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+}
 function withDays(day,n){
  const d=new Date(isoDate(day)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);
  return d.toISOString().slice(0,10);
@@ -38,7 +43,8 @@ async function audience(client,workflow){
  sql+=' ORDER BY id LIMIT 10000';
  return (await client.query(sql,args)).rows;
 }
-async function preview(workflow,today=new Date().toISOString().slice(0,10)){
+async function preview(workflow,today=null){
+ if(!today){const row=(await db.query('SELECT timezone FROM organization_settings WHERE id=1')).rows[0];today=dateAtZone(row?.timezone||'UTC');}
  const slot=cycleDate(workflow.start_date,workflow.frequency,today);
  if(!slot)return {workflowId:workflow.id,periodKey:null,dueDate:null,eligible:0,pending:0,reason:'Not yet scheduled'};
  const rows=await audience(db,workflow),periodKey='cycle:'+slot;
@@ -47,14 +53,16 @@ async function preview(workflow,today=new Date().toISOString().slice(0,10)){
  return {workflowId:workflow.id,periodKey,dueDate:withDays(slot,workflow.due_days),
   eligible:rows.length,pending:rows.filter(x=>!assigned.has(x.id)).length};
 }
-async function run({today=new Date().toISOString().slice(0,10),actorId=null,manual=false,max=4000}={}){
+async function run({today=null,actorId=null,manual=false,max=4000}={}){
  const client=await db.connect();
  let locked=false;
  try{
   const lock=(await client.query('SELECT pg_try_advisory_lock($1) AS acquired',[8726410])).rows[0];
   if(!lock.acquired)return {status:'busy',created:0,workflows:0};
   locked=true;
-  const config=(await client.query('SELECT training FROM organization_settings WHERE id=1')).rows[0]?.training||{};
+  const configRow=(await client.query('SELECT training,timezone FROM organization_settings WHERE id=1')).rows[0]||{};
+  const config=configRow.training||{};
+  today=today||dateAtZone(configRow.timezone||'UTC');
   if(!manual&&!config.autoAssignEnabled)return {status:'paused',created:0,workflows:0};
   const workflows=(await client.query("SELECT w.* FROM training_workflows w JOIN training_courses c ON c.id=w.course_id WHERE w.enabled=true AND c.status='published' ORDER BY w.created_at LIMIT 100")).rows;
   let created=0;const details=[];
@@ -90,4 +98,4 @@ function start(){
  timer.unref();
  console.log('Training recurrence monitor ready (config pause is respected)');
 }
-module.exports={cycleDate,isoDate,nextMonth,withDays,preview,run,start};
+module.exports={cycleDate,isoDate,nextMonth,withDays,dateAtZone,preview,run,start};

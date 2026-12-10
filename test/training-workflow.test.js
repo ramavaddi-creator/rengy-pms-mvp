@@ -20,3 +20,9 @@ test('invalid recurrence dates are rejected',()=>{
 test('PostgreSQL Date objects are accepted as recurrence dates',()=>{
  assert.equal(t.cycleDate(new Date('2026-01-31T00:00:00.000Z'),'monthly','2026-02-28'),'2026-02-28');
 });
+
+test('recurrence uses organization timezone instead of UTC date',()=>{
+ const instant=new Date('2026-12-10T20:45:00Z');
+ assert.equal(t.dateAtZone('Asia/Kolkata',instant),'2026-12-11');
+ assert.equal(t.dateAtZone('UTC',instant),'2026-12-10');
+});
