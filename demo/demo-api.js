@@ -197,6 +197,11 @@ if(path==='/agent/consent'&&method==='GET')return json({consented:data.aiConsent
  }
  const incidentRecheck=path.match(/^\/ops\/incidents\/([^/]+)\/recheck$/);
  if(incidentRecheck&&method==='POST')return fail('Safe infrastructure repair cannot run in a static demo. Inspect the private PMS deployment.',422);
+if(path==='/evidence-files/status')return json({enabled:false,privateStorageReady:false,scanningRequired:true});
+ const evidenceFileList=path.match(/^\/evidence-files\/evidence\/([^/]+)$/);
+ if(evidenceFileList&&method==='GET')return json([]);
+ const privateFile=path.match(/^\/evidence-files\/([^/]+)\/view$/);
+ if(privateFile)return fail('Private attachments are intentionally unavailable in the public synthetic demo.',404);
 if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
  if(path==='/employees/org-chart')return json({nodes:data.employees.map(e=>({id:e.id,name:e.name,manager_id:e.managerId||null,dept_id:e.dept,role:e.role})),scope:'organization'});
  if(path==='/goals'&&method==='GET'){
