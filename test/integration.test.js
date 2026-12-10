@@ -97,3 +97,46 @@ test('branding is admin-controlled, persists and can be reset',async()=>{
  const reset=await http('/branding/reset','POST',{});assert.equal(reset.status,200);
  const restored=await http('/branding');assert.equal(restored.data.brandName,'PMS · Performance & Learning');
 });
+
+test('one company settings page controls employee field definitions',async()=>{
+ if(!server)return;
+ const empty=await http('/settings');assert.equal(empty.status,200,JSON.stringify(empty.data));
+ const denied=await http('/settings','GET',undefined,staffToken);assert.equal(denied.status,403);
+ const settings={...empty.data,companyName:'Example Manufacturing Co',industry:'Manufacturing',
+  employeeFields:[{key:'shift',label:'Shift',type:'select',required:false,options:['Day','Night']}],
+  training:{defaultDueDays:10,autoAssignEnabled:false},performance:{cycleFrequency:'quarterly',reviewNoticeDays:14}};
+ const saved=await http('/settings','PUT',settings);
+ assert.equal(saved.status,200,JSON.stringify(saved.data));
+ const opts=await http('/employees/form-options');assert.equal(opts.status,200,JSON.stringify(opts.data));
+ assert.equal(opts.data.customFields[0].key,'shift');
+ const created=await http('/employees','POST',{code:'PMS-DEMO-341',name:'Example Team Member',phone:'9000012388',
+  role:'employee',attributes:{shift:'Day'},deptId:opts.data.departments[0].id});
+ assert.equal(created.status,201,JSON.stringify(created.data));
+ assert.equal(created.data.attributes.shift,'Day');
+ const edited=await http('/employees/'+created.data.id,'PATCH',{designation:'Engineer',attributes:{shift:'Night'}});
+ assert.equal(edited.status,200,JSON.stringify(edited.data));
+ assert.equal(edited.data.attributes.shift,'Night');
+ const invalid=await http('/employees','POST',{name:'Other Team Member',code:'PMS-DEMO-342',attributes:{shift:'Morning'}});
+ assert.equal(invalid.status,400);
+});
+test('repeating training does not duplicate employee assignments',async()=>{
+ if(!server)return;
+ const c=await http('/training/courses','POST',{title:'Routine Safety Refresher',category:'Manufacturing',modality:'classroom'});
+ assert.equal(c.status,201,JSON.stringify(c.data));
+ const published=await http('/training/courses/'+c.data.id,'PATCH',{status:'published'});
+ assert.equal(published.status,200);
+ const w=await http('/training-workflows','POST',{name:'Monthly safety refresher',courseId:c.data.id,
+  audienceType:'employee',audienceValue:employee.id,frequency:'monthly',startDate:'2026-01-15',dueDays:10,enabled:true});
+ assert.equal(w.status,201,JSON.stringify(w.data));
+ const p=await http('/training-workflows/'+w.data.id+'/preview');
+ assert.equal(p.status,200,JSON.stringify(p.data));
+ assert.equal(p.data.eligible,1);assert.equal(p.data.pending,1);
+ const first=await http('/training-workflows/run-now','POST',{confirm:true});
+ assert.equal(first.status,200,JSON.stringify(first.data));assert.ok(first.data.created>=1);
+ const second=await http('/training-workflows/run-now','POST',{confirm:true});
+ assert.equal(second.status,200,JSON.stringify(second.data));assert.equal(second.data.created,0);
+ const later=await http('/training-workflows/'+w.data.id+'/preview');
+ assert.equal(later.data.pending,0);
+ const pause=await http('/training-workflows/'+w.data.id,'PATCH',{enabled:false});
+ assert.equal(pause.status,200);assert.equal(pause.data.enabled,false);
+});
