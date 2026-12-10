@@ -10,7 +10,7 @@ async function cycleOpen(name){
 }
 async function authorizeGoal(user,g){
  if(isAdmin(user))return true;
- if(g.level==='organization')return false;
+ if(g.level==='organization')return true; // Only parent visibility; approval separately requires HR admin.
  if(g.employee_id)return canAccessEmployee(user,g.employee_id);
  if(g.department_id)return user.dept===g.department_id;
  return false;
