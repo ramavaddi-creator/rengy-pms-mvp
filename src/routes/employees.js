@@ -1,10 +1,10 @@
 const express = require('express');
 const pool = require('../db/pool');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireRole, canAccessEmployee } = require('../middleware/auth');
 const router = express.Router();
 
 // Public-ish directory for the login screen — trimmed fields only.
-router.get('/directory', async (req, res) => {
+router.get('/directory', requireAuth, async (req, res) => {
   const search = `%${(req.query.search || '').toLowerCase()}%`;
   const r = await pool.query(
     `SELECT id, code, name, dept_id AS dept, role, is_hr_admin AS "isHRAdmin"
@@ -31,7 +31,7 @@ router.get('/', async (req, res) => {
   if (u.dept === 'EXEC' || u.isHRAdmin) {
     rows = (await pool.query(`SELECT * FROM employees ORDER BY dept_id, name`)).rows;
   } else if (u.role === 'manager') {
-    rows = (await pool.query(`SELECT * FROM employees WHERE dept_id=$1 ORDER BY name`, [u.dept])).rows;
+    rows = (await pool.query(`SELECT * FROM employees WHERE manager_id=$1 ORDER BY name`, [u.id])).rows;
   } else {
     rows = (await pool.query(`SELECT * FROM employees WHERE id=$1`, [u.id])).rows;
   }
@@ -39,6 +39,7 @@ router.get('/', async (req, res) => {
 });
 
 router.get('/:id', async (req, res) => {
+  if (!await canAccessEmployee(req.user, req.params.id)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM employees WHERE id=$1`, [req.params.id]);
   if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
   res.json(toPublic(r.rows[0]));

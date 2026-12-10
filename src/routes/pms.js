@@ -1,9 +1,9 @@
 const express = require('express');
 const pool = require('../db/pool');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireRole, isAdmin, canAccessEmployee } = require('../middleware/auth');
 const router = express.Router();
 
-const CYCLE_CURRENT = 'Q3 FY26';
+async function activeCycle() { const r = await pool.query("SELECT name FROM cycles WHERE status='open' ORDER BY start_date DESC LIMIT 1"); return r.rows[0] && r.rows[0].name; }
 router.use(requireAuth);
 
 /* ---------------- departments ---------------- */
@@ -20,16 +20,20 @@ router.get('/okrs', async (req, res) => {
 });
 router.post('/okrs/org', requireRole('admin'), async (req, res) => {
   const { title, weight } = req.body;
+  const cycle = await activeCycle();
+  if (!cycle) return res.status(409).json({ error: 'Open a performance cycle before creating OKRs' });
   const id = 'O' + Date.now();
-  await pool.query(`INSERT INTO org_okrs (id, title, weight, cycle) VALUES ($1,$2,$3,$4)`, [id, title, weight, CYCLE_CURRENT]);
+  await pool.query(`INSERT INTO org_okrs (id, title, weight, cycle) VALUES ($1,$2,$3,$4)`, [id, title, weight, cycle]);
   res.json({ id, title, weight });
 });
 router.post('/okrs/dept', requireRole('manager', 'admin'), async (req, res) => {
   const { orgOkrId, title, weight } = req.body;
   const deptId = req.user.dept;
+  const cycle = await activeCycle();
+  if (!cycle) return res.status(409).json({ error: 'No open performance cycle' });
   const id = 'D-' + deptId + '-' + Date.now();
   await pool.query(`INSERT INTO dept_okrs (id, dept_id, org_okr_id, title, weight, cycle) VALUES ($1,$2,$3,$4,$5,$6)`,
-    [id, deptId, orgOkrId, title, weight, CYCLE_CURRENT]);
+    [id, deptId, orgOkrId, title, weight, cycle]);
   res.json({ id, deptId, title, weight });
 });
 
@@ -39,18 +43,19 @@ router.get('/kpis', async (req, res) => {
   const u = req.user;
   let targetId = employeeId || u.id;
   // employees may only read their own KPIs unless they are manager/admin
-  if (employeeId && employeeId !== u.id && u.role === 'employee') return res.status(403).json({ error: 'Not authorized' });
+  if (!await canAccessEmployee(u, targetId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM kpis WHERE employee_id=$1 ORDER BY id`, [targetId]);
   res.json(r.rows);
 });
 router.patch('/kpis/:id', async (req, res) => {
   const { actual } = req.body;
+  if (actual === null || actual === '' || !Number.isFinite(Number(actual))) return res.status(400).json({ error: 'Numeric KPI actual required' });
   const kpiRes = await pool.query(`SELECT * FROM kpis WHERE id=$1`, [req.params.id]);
   const kpi = kpiRes.rows[0];
   if (!kpi) return res.status(404).json({ error: 'Not found' });
   const u = req.user;
   const isOwner = kpi.employee_id === u.id;
-  const isManagerOfDept = u.role === 'manager' && u.dept === kpi.dept_id;
+  const isManagerOfDept = u.role === 'manager' && await canAccessEmployee(u, kpi.employee_id);
   const isAdmin = u.dept === 'EXEC' || u.isHRAdmin;
   if (!isOwner && !isManagerOfDept && !isAdmin) return res.status(403).json({ error: 'Not authorized' });
   await pool.query(`UPDATE kpis SET actual=$1 WHERE id=$2`, [actual, req.params.id]);
@@ -61,11 +66,15 @@ router.patch('/kpis/:id', async (req, res) => {
 router.get('/ratings', async (req, res) => {
   const { employeeId, cycle } = req.query;
   const targetId = employeeId || req.user.id;
+  if (!await canAccessEmployee(req.user, targetId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM ratings WHERE employee_id=$1 AND ($2::text IS NULL OR cycle=$2)`, [targetId, cycle || null]);
   res.json(r.rows);
 });
 router.post('/ratings/self', async (req, res) => {
-  const { cycle, selfScore, selfNotes, kpiAchievement } = req.body;
+  const { cycle, selfScore, selfNotes } = req.body;
+  if (!cycle || !Number.isFinite(Number(selfScore)) || Number(selfScore) < 1 || Number(selfScore) > 5) return res.status(400).json({ error: 'Valid cycle and self-score (1..5) required' });
+  const rows = (await pool.query('SELECT target,actual,weight,lower_better FROM kpis WHERE employee_id=$1 AND cycle=$2', [req.user.id, cycle])).rows;
+  const kpiAchievement = rows.length ? Math.round(rows.reduce((sum,k) => sum + Number(k.weight) * Math.min(1.5, k.lower_better ? Number(k.target) / Math.max(0.01,Number(k.actual)) : Number(k.actual) / Math.max(0.01,Number(k.target))), 0)) : null;
   await pool.query(
     `INSERT INTO ratings (employee_id, cycle, kpi_achievement, self_score, self_notes, status, submitted_self_at)
      VALUES ($1,$2,$3,$4,$5,'awaiting-manager', now())
@@ -76,6 +85,8 @@ router.post('/ratings/self', async (req, res) => {
 });
 router.post('/ratings/manager/:employeeId', requireRole('manager', 'admin'), async (req, res) => {
   const { cycle, managerScore, managerNotes } = req.body;
+  if (!await canAccessEmployee(req.user, req.params.employeeId) || req.params.employeeId === req.user.id) return res.status(403).json({ error: 'Not a direct report' });
+  if (!Number.isFinite(Number(managerScore)) || Number(managerScore)<1 || Number(managerScore)>5) return res.status(400).json({ error: 'Manager score must be 1..5' });
   const existing = (await pool.query(`SELECT * FROM ratings WHERE employee_id=$1 AND cycle=$2`, [req.params.employeeId, cycle])).rows[0];
   if (!existing) return res.status(404).json({ error: 'No self-assessment on file yet' });
   const final = Math.round((Number(existing.self_score) * 0.4 + Number(managerScore) * 0.6) * 10) / 10;
@@ -98,15 +109,18 @@ router.post('/ratings/calibrate/:employeeId', requireRole('admin'), async (req, 
 /* ---------------- Recognition ---------------- */
 router.get('/recognition', async (req, res) => {
   const { employeeId } = req.query;
+  const target = employeeId || (isAdmin(req.user) ? null : req.user.id);
+  if (target && !await canAccessEmployee(req.user, target)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(
     `SELECT id, employee_id AS "employeeId", type, title, message, issued_by AS "issuedBy", file_name AS "fileName", created_at AS "createdAt"
      FROM recognition WHERE ($1::text IS NULL OR employee_id=$1) ORDER BY created_at DESC`,
-    [employeeId || null]
+    [target]
   );
   res.json(r.rows);
 });
 router.post('/recognition', async (req, res) => {
   const { employeeId, type, title, message, fileName, fileData } = req.body;
+  if (!await canAccessEmployee(req.user, employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(
     `INSERT INTO recognition (employee_id, type, title, message, issued_by, file_name, file_data)
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
@@ -118,6 +132,7 @@ router.post('/recognition', async (req, res) => {
 /* ---------------- Check-ins ---------------- */
 router.get('/checkins', async (req, res) => {
   const employeeId = req.query.employeeId || req.user.id;
+  if (!await canAccessEmployee(req.user, employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM checkins WHERE employee_id=$1 ORDER BY created_at DESC`, [employeeId]);
   res.json(r.rows);
 });
@@ -129,10 +144,12 @@ router.post('/checkins', async (req, res) => {
 
 /* ---------------- Growth plans ---------------- */
 router.get('/growth-plans/:employeeId', async (req, res) => {
+  if (!await canAccessEmployee(req.user, req.params.employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM growth_plans WHERE employee_id=$1`, [req.params.employeeId]);
   res.json(r.rows[0] || { employee_id: req.params.employeeId, goals: '', skills: '', mentor_notes: '' });
 });
 router.put('/growth-plans/:employeeId', async (req, res) => {
+  if (req.params.employeeId !== req.user.id && !isAdmin(req.user)) return res.status(403).json({ error: 'Not authorized' });
   const { goals, skills } = req.body;
   await pool.query(
     `INSERT INTO growth_plans (employee_id, goals, skills, updated_at) VALUES ($1,$2,$3, now())
@@ -142,6 +159,7 @@ router.put('/growth-plans/:employeeId', async (req, res) => {
   res.json({ ok: true });
 });
 router.put('/growth-plans/:employeeId/mentor-notes', requireRole('manager', 'admin'), async (req, res) => {
+  if (!await canAccessEmployee(req.user, req.params.employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const { mentorNotes } = req.body;
   await pool.query(
     `INSERT INTO growth_plans (employee_id, mentor_notes, updated_at) VALUES ($1,$2, now())
@@ -153,11 +171,13 @@ router.put('/growth-plans/:employeeId/mentor-notes', requireRole('manager', 'adm
 
 /* ---------------- 1:1 notes ---------------- */
 router.get('/one-on-ones/:employeeId', requireRole('manager', 'admin'), async (req, res) => {
+  if (!await canAccessEmployee(req.user, req.params.employeeId)) return res.status(403).json({ error: 'Not authorized' });
   const r = await pool.query(`SELECT * FROM one_on_ones WHERE employee_id=$1 ORDER BY created_at DESC`, [req.params.employeeId]);
   res.json(r.rows);
 });
 router.post('/one-on-ones', requireRole('manager', 'admin'), async (req, res) => {
   const { employeeId, note } = req.body;
+  if (!await canAccessEmployee(req.user, employeeId)) return res.status(403).json({ error: 'Not authorized' });
   await pool.query(`INSERT INTO one_on_ones (manager_id, employee_id, note) VALUES ($1,$2,$3)`, [req.user.id, employeeId, note]);
   res.json({ ok: true });
 });
@@ -172,6 +192,14 @@ router.post('/cycles', requireRole('admin'), async (req, res) => {
   const id = 'C' + Date.now();
   await pool.query(`INSERT INTO cycles (id, name, status, start_date, end_date) VALUES ($1,$2,'planned',$3,$4)`, [id, name, start || null, end || null]);
   res.json({ id, name });
+});
+
+router.patch('/cycles/:id/status', requireRole('admin'), async (req,res) => {
+  const status = req.body.status;
+  if (!['planned','open','closed'].includes(status)) return res.status(400).json({error:'Invalid cycle status'});
+  const r = await pool.query('UPDATE cycles SET status=$1 WHERE id=$2 RETURNING *',[status,req.params.id]);
+  if (!r.rowCount) return res.status(404).json({error:'Cycle not found'});
+  res.json(r.rows[0]);
 });
 
 /* ---------------- Reports (CSV export) ---------------- */

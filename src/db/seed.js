@@ -68,7 +68,7 @@ const KPI_TEMPLATES = {
   HRF: [{ t: 'Attrition rate', u: '%', target: 12, w: 35, lowerBetter: true }, { t: 'Hiring TAT', u: 'days', target: 25, w: 30, lowerBetter: true }, { t: 'Books closure TAT', u: 'days', target: 5, w: 35, lowerBetter: true }],
 };
 const DESIGNATIONS = { employee: ['Associate', 'Executive', 'Senior Executive', 'Analyst'], manager: ['Department Head', 'Team Lead'] };
-const DEFAULT_PASSWORD = 'Rengy@123';
+const DEFAULT_PASSWORD = process.env.SEED_DEMO_PASSWORD;
 
 function achievementPct(k) {
   const pct = k.lowerBetter ? (k.target / Math.max(k.actual, 0.01)) * 100 : (k.actual / k.target) * 100;
@@ -82,6 +82,8 @@ function weightedScorePct(kpis) {
 function suggestedRating(pct) { if (pct >= 110) return 5; if (pct >= 95) return 4; if (pct >= 80) return 3; if (pct >= 60) return 2; return 1; }
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is forbidden in production');
+  if (!DEFAULT_PASSWORD || DEFAULT_PASSWORD.length < 12) throw new Error('Set SEED_DEMO_PASSWORD (12+ characters) to generate sample employees');
   const client = await pool.connect();
   try {
     const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);

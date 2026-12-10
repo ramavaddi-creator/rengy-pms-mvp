@@ -5,6 +5,7 @@ const pool = require('./pool');
 // Departments, org OKRs, and dept OKRs are left intact since those describe
 // the organization's structure, not any individual person.
 async function resetEmployees() {
+  if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DESTRUCTIVE_RESET !== 'I_UNDERSTAND') throw new Error('Destructive reset disabled; explicitly set ALLOW_DESTRUCTIVE_RESET=I_UNDERSTAND in development');
   const client = await pool.connect();
   try {
     const before = (await client.query(`SELECT count(*)::int AS c FROM employees`)).rows[0].c;
