@@ -78,6 +78,18 @@ router.get('/all-assignments',requireRole('admin'),async(req,res,next)=>{
   res.json(r.rows);
  }catch(e){next(e);}
 });
+router.get('/team-assignments',requireRole('manager','admin'),async(req,res,next)=>{
+ try{
+  const admin=isAdmin(req.user);
+  const sql=[
+   'SELECT a.*,c.title AS course_title,e.name AS employee_name,e.code AS employee_code',
+   'FROM training_assignments a JOIN training_courses c ON c.id=a.course_id',
+   'JOIN employees e ON e.id=a.employee_id',
+   'WHERE ($1::boolean=true OR e.manager_id=$2) ORDER BY a.created_at DESC LIMIT 300'
+  ].join(' ');
+  const r=await db.query(sql,[admin,req.user.id]);res.json(r.rows);
+ }catch(e){next(e);}
+});
 router.get('/assignments',async(req,res,next)=>{
  try{
   const employeeId=clean(req.query.employeeId)||req.user.id;
