@@ -1,0 +1,61 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+const PORT=String(4300+process.pid%1000), BASE='http://127.0.0.1:'+PORT;
+const root=process.cwd();
+let server,token,staffToken,employee;
+async function http(path,method='GET',data,auth=token){
+ const res=await fetch(BASE+'/api'+path,{method,headers:{'content-type':'application/json',...(auth?{authorization:'Bearer '+auth}:{})},body:data===undefined?undefined:JSON.stringify(data)});
+ return {status:res.status,data:await res.json()};
+}
+test.before(async()=>{
+ if(!process.env.INTEGRATION_DATABASE_URL)return;
+ server=spawn(process.execPath,['src/server.js'],{cwd:root,env:{...process.env,DATABASE_URL:process.env.INTEGRATION_DATABASE_URL,PORT},stdio:'ignore'});
+ for(let i=0;i<40;i++){try{const r=await fetch(BASE+'/api/health');if(r.ok)break;}catch(e){}await new Promise(r=>setTimeout(r,250));}
+ const r=await http('/auth/login-password','POST',{email:'ceo@rengy.in',password:process.env.SEED_DEMO_PASSWORD},null);
+ assert.equal(r.status,200,JSON.stringify(r.data));token=r.data.token;
+ const list=await http('/employees');
+ employee=list.data.find(x=>x.role==='employee');
+ const empLogin=await http('/auth/login-password','POST',{email:employee.email,password:process.env.SEED_DEMO_PASSWORD},null);
+ assert.equal(empLogin.status,200);staffToken=empLogin.data.token;
+});
+test.after(()=>{if(server)server.kill();});
+test('restricts employee record access',async()=>{
+ if(!server)return;
+ const r=await http('/employees/E0','GET',undefined,staffToken);assert.equal(r.status,403);
+ const directory=await http('/employees/directory','GET',undefined,null);assert.equal(directory.status,401);
+ const rating=await http('/ratings?employeeId=E0','GET',undefined,staffToken);assert.equal(rating.status,403);
+});
+test('old fixed OTP cannot log in',async()=>{
+ if(!server)return;
+ const a=await http('/auth/request-otp','POST',{contact:'ceo@rengy.in'},null);assert.equal(a.status,503);
+ const b=await http('/auth/verify-otp','POST',{contact:'ceo@rengy.in',employeeId:'E0',code:'1234'},null);assert.equal(b.status,401);
+});
+test('stages and commits flexible employee import',async()=>{
+ if(!server)return;
+ const preview=await http('/import/preview','POST',{sourceName:'integration-test',rows:[{'Emp No.':'TEST-301','Staff Name':'Demo Person','Division':'Demo Ops','Mobile':'9000012345'}]});
+ assert.equal(preview.status,200,JSON.stringify(preview.data));assert.equal(preview.data.ready,1);
+ const committed=await http('/import/'+preview.data.batchId+'/commit','POST',{});
+ assert.equal(committed.status,200,JSON.stringify(committed.data));assert.equal(committed.data.created,1);
+ const list=await http('/employees');
+ assert.ok(list.data.some(x=>x.code==='TEST-301'));
+});
+test('supports training catalog, assignments, and governance',async()=>{
+ if(!server)return;
+ const course=await http('/training/courses','POST',{title:'Demo induction',category:'Operations',modality:'classroom',durationMinutes:30});
+ assert.equal(course.status,201,JSON.stringify(course.data));
+ const published=await http('/training/courses/'+course.data.id,'PATCH',{status:'published'});assert.equal(published.status,200);
+ const assigned=await http('/training/assignments','POST',{courseId:course.data.id,employeeId:employee.id});
+ assert.equal(assigned.status,201,JSON.stringify(assigned.data));
+ const unauthorized=await http('/training/assignments/'+assigned.data.id+'/progress','PATCH',{progress:100});
+ assert.equal(unauthorized.status,403);
+ const mine=await http('/training/assignments?employeeId='+employee.id,'GET',undefined,staffToken);
+ assert.equal(mine.status,200);
+});
+test('governed intelligence is paused by default and requires authorization',async()=>{
+ if(!server)return;
+ const initial=await http('/intelligence/scan','POST',{});
+ assert.equal(initial.status,409);
+ const denied=await http('/intelligence/overview','GET',undefined,staffToken);assert.equal(denied.status,403);
+ const enable=await http('/intelligence/settings','PUT',{enabled:true,maxActionsPerRun:5});assert.equal(enable.status,200);
+ const scan=await http('/intelligence/scan','POST',{});assert.equal(scan.status,200);
+ const stop=await http('/intelligence/settings','PUT',{enabled:false,maxActionsPerRun:5});assert.equal(stop.status,200);
+});
