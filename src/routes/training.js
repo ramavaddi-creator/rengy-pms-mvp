@@ -45,13 +45,19 @@ router.post('/courses/:id/modules',requireRole('admin'),async(req,res,next)=>{
    captionUrl=clean(req.body.captionUrl,2000),durationSeconds=Number(req.body.durationSeconds||0);
   if(!title||!['text','video','audio','document','image'].includes(kind)||!validUrl(url)||!validUrl(captionUrl))
     return res.status(400).json({error:'Valid title, media type and HTTP(S) resource URL required'});
-  if(kind!=='text'&&!url)return res.status(400).json({error:'An HTTPS hosted resource is required for media lessons'});
+  const mediaFileId=clean(req.body.mediaFileId,100)||null;
+  if(kind!=='text'&&!url&&!mediaFileId)return res.status(400).json({error:'Secure media link or approved private media ID required'});
+  if(mediaFileId){
+   const file=(await db.query('SELECT course_id,media_type,status FROM training_media_files WHERE id=$1',[mediaFileId])).rows[0];
+   if(!file||file.course_id!==req.params.id||file.media_type!==kind||file.status!=='approved')
+    return res.status(422).json({error:'Private media must be scanned, approved and belong to this course'});
+  }
   if((url||captionUrl)&&(![url,captionUrl].filter(Boolean).every(x=>x.startsWith('https://')&&!new URL(x).username&&!new URL(x).password)))
     return res.status(400).json({error:'Media must use HTTPS without embedded credentials'});
   if(!Number.isInteger(durationSeconds)||durationSeconds<0||durationSeconds>86400)return res.status(400).json({error:'Invalid media duration'});
   const id=uuid();
-  const r=await db.query('INSERT INTO training_modules(id,course_id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
-   [id,req.params.id,title,clean(req.body.content,10000),url||null,Number(req.body.position)||0,kind,transcript,captionUrl||null,durationSeconds]);
+  const r=await db.query('INSERT INTO training_modules(id,course_id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds,media_file_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',
+   [id,req.params.id,title,clean(req.body.content,10000),url||null,Number(req.body.position)||0,kind,transcript,captionUrl||null,durationSeconds,mediaFileId]);
   res.status(201).json(r.rows[0]);
  }catch(e){if(e.code==='23503')return res.status(404).json({error:'Course not found'});next(e);}
 });
@@ -59,7 +65,7 @@ router.get('/courses/:id',async(req,res,next)=>{
  try{
   const r=await db.query('SELECT * FROM training_courses WHERE id=$1',[req.params.id]);
   if(!r.rowCount||(r.rows[0].status!=='published'&&!isAdmin(req.user)))return res.status(404).json({error:'Course not found'});
-  const modules=(await db.query('SELECT id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds,version FROM training_modules WHERE course_id=$1 ORDER BY position,id',[req.params.id])).rows;
+  const modules=(await db.query('SELECT id,title,content,resource_url,position,media_type,transcript,caption_url,duration_seconds,version,media_file_id FROM training_modules WHERE course_id=$1 ORDER BY position,id',[req.params.id])).rows;
   res.json({...r.rows[0],modules});
  }catch(e){next(e);}
 });
