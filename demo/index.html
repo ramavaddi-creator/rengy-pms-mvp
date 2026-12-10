@@ -138,7 +138,23 @@ tr:hover td{background:#FBFCFD}
 <div id="workspace" class="hidden">
 <nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
-<section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
+<section id="import" class="tab hidden">
+<div class="card admin-only">
+<h1>Employees</h1><p>Add or update a person in seconds, or import the company's existing spreadsheet below. Custom fields come from Company Settings.</p>
+<div class="row"><input id="employeeSearch" aria-label="Search employees" placeholder="Find employee by name, code or department" style="flex:1;min-width:180px">
+<button id="refreshPeople" class="secondary">Refresh</button><button id="newEmployee" type="button">+ Add employee</button></div>
+<div id="peopleTable" class="scroll"></div></div>
+<details id="employeeEditor" class="advanced admin-only">
+<summary id="employeeEditorTitle">Employee details — add or edit</summary>
+<div class="grid">
+<div><label>Full name *</label><input id="employeeName" autocomplete="off" placeholder="Employee name"><label>Employee code</label><input id="employeeCode" placeholder="Automatic if blank"><label>Email</label><input id="employeeEmail" type="email" autocomplete="off"><label>Phone</label><input id="employeePhone" type="tel" autocomplete="off"></div>
+<div><label>Department</label><select id="employeeDept"></select><label>Reporting manager</label><select id="employeeManager"></select><label>Role</label><select id="employeeRole"><option value="employee">Employee</option><option value="manager">Manager</option></select><label>Designation</label><input id="employeeDesignation" placeholder="Job title"></div>
+<div><label>Location</label><input id="employeeLocation"><label>Joining date</label><input id="employeeJoinDate" type="date"><label>Employment type</label><select id="employeeType"><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Intern</option></select><label>Status</label><select id="employeeStatus"><option value="active">Active</option><option value="exited">Exited</option></select></div>
+</div>
+<div id="employeeCustomFields" class="grid"></div>
+<div class="row" style="margin-top:16px"><button id="saveEmployee">Save employee</button><button class="secondary" id="cancelEmployee">Cancel</button></div>
+<p><small>Employees are created without shared passwords. Access must be provisioned securely through the organization's identity workflow.</small></p>
+</details><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
 <label>Or paste CSV/TSV rows (optional)</label><textarea id="pastedRows" placeholder="Emp No,Staff Name,Division,Mobile&#10;101,Asha,Operations,9876543210"></textarea>
 <div class="row"><button id="previewBtn">Analyze & stage</button><button id="recheckBtn" class="secondary hidden">Recheck edited mapping</button></div>
@@ -283,7 +299,7 @@ function option(sel,value,label){const el=document.createElement('option');el.va
 function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
 async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
 function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav [data-tab]').forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle('active',active);x.setAttribute('aria-current',active?'page':'false');});}
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='import')execute(loadPeople);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
  token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
@@ -348,7 +364,7 @@ $('commitBtn').onclick=()=>execute(async()=>{
  if(!window.confirm('Apply approved employee changes to the database? This action updates existing employee records.'))return;
  const r=await api('/import/'+currentBatch+'/commit',{method:'POST',data:{mapping,corrections}});
  $('importStatus').textContent='Import completed • Created '+r.created+' • Updated '+r.updated+' • Unresolved managers '+r.unresolvedManagers.length;
- $('commitBtn').classList.add('hidden');status('Employee import committed and audited');
+ $('commitBtn').classList.add('hidden');await loadPeople();status('Employee import committed and audited');
 });
 async function loadTraining(){
  courses=await api('/training/courses');renderTable('courseTable',['Course','Category','Delivery','Status','Action'],courses.map(c=>{
@@ -492,6 +508,79 @@ async function listActions(){const a=await api('/intelligence/actions');renderTa
 }));}
 
 
+
+
+let editEmployeeId=null,peopleConfig={customFields:[],departments:[]};
+function employeeRecord(){
+ const get=id=>$(id).value.trim();
+ const attributes={};
+ for(const node of $('employeeCustomFields').querySelectorAll('[data-custom-field]'))attributes[node.dataset.customField]=node.value;
+ return {
+  name:get('employeeName'),code:get('employeeCode'),email:get('employeeEmail'),phone:get('employeePhone'),
+  deptId:get('employeeDept'),managerId:get('employeeManager'),role:get('employeeRole'),
+  designation:get('employeeDesignation'),location:get('employeeLocation'),
+  joinDate:get('employeeJoinDate'),employmentType:get('employeeType'),
+  status:get('employeeStatus'),attributes
+ };
+}
+function employeeFieldControls(values={}){
+ const root=$('employeeCustomFields');root.replaceChildren();
+ for(const field of peopleConfig.customFields||[]){
+  const group=document.createElement('div');const label=document.createElement('label');
+  label.textContent=field.label+(field.required?' *':'');
+  let input;if(field.type==='select'){
+   input=document.createElement('select');const empty=document.createElement('option');empty.value='';empty.textContent='Select';input.appendChild(empty);
+   for(const o of field.options||[]){const opt=document.createElement('option');opt.value=o;opt.textContent=o;input.appendChild(opt);}
+  }else{input=document.createElement('input');input.type=field.type==='number'?'number':field.type==='date'?'date':'text';}
+  input.dataset.customField=field.key;input.value=values[field.key]??'';input.required=field.required===true;
+  group.append(label,input);root.appendChild(group);
+ }
+}
+function populateEmployee(e){
+ editEmployeeId=e?.id||null;
+ const fields={employeeName:e?.name||'',employeeCode:e?.code||'',employeeEmail:e?.email||'',
+  employeePhone:e?.phone||'',employeeDept:e?.dept||'',employeeManager:e?.managerId||'',
+  employeeRole:e?.role||'employee',employeeDesignation:e?.designation||'',employeeLocation:e?.location||'',
+  employeeJoinDate:e?.joinDate?String(e.joinDate).slice(0,10):'',employeeType:e?.employmentType||'Full-time',
+  employeeStatus:e?.status||'active'};
+ for(const [id,value] of Object.entries(fields))$(id).value=value;
+ employeeFieldControls(e?.attributes||{});
+ $('employeeEditorTitle').textContent=e?'Edit employee · '+e.name:'Add an employee';
+ $('employeeEditor').open=true;
+ $('employeeEditor').scrollIntoView({block:'start',behavior:'smooth'});
+}
+function renderPeople(){
+ const query=$('employeeSearch').value.trim().toLowerCase();
+ const rows=employees.filter(e=>!query||[e.name,e.code,e.dept,e.designation].some(x=>String(x||'').toLowerCase().includes(query))).slice(0,200);
+ renderTable('peopleTable',['Employee','Code','Department','Role','Actions'],rows.map(e=>{
+  const edit=document.createElement('button');edit.textContent='Edit';edit.className='secondary';
+  edit.disabled=e.role==='ceo'||e.isHRAdmin===true;
+  edit.onclick=()=>populateEmployee(e);
+  return [e.name,e.code,e.dept||'—',e.role,edit];
+ }));
+}
+async function loadPeople(){
+ if(!admin)return;
+ const result=await Promise.all([api('/employees'),api('/employees/form-options')]);
+ employees=result[0];peopleConfig=result[1];
+ const opts=employees.map(e=>[e.id,e.name+' ('+e.code+')']);
+ allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);allSelect('perfEmployee',opts);
+ allSelect('employeeDept',[['','No department'],...peopleConfig.departments.map(x=>[x.id,x.name])]);
+ allSelect('employeeManager',[['','No manager'],...employees.filter(e=>e.status==='active').map(e=>[e.id,e.name])]);
+ renderPeople();
+}
+$('employeeSearch').oninput=renderPeople;
+$('newEmployee').onclick=()=>execute(async()=>{await loadPeople();populateEmployee(null);});
+$('refreshPeople').onclick=()=>execute(loadPeople);
+$('cancelEmployee').onclick=()=>{$('employeeEditor').open=false;editEmployeeId=null;};
+$('saveEmployee').onclick=()=>execute(async()=>{
+ const data=employeeRecord();if(data.name.length<2)throw Error('Employee name is required');
+ const updating=Boolean(editEmployeeId);
+ const response=await api(updating?'/employees/'+encodeURIComponent(editEmployeeId):'/employees',
+  {method:updating?'PATCH':'POST',data});
+ $('employeeEditor').open=false;editEmployeeId=null;
+ await loadPeople();status((updating?'Updated ':'Created ')+response.name+'. Account credentials must be provisioned separately.');
+});
 
 let workflowDepartments=[],trainingWorkflows=[];
 async function loadWorkflowControls(){
