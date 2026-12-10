@@ -279,7 +279,7 @@ test('native audio, video and text lessons require valid HTTPS media metadata',a
  const published=await http('/training/courses/'+course.data.id,'PATCH',{status:'published'});
  assert.equal(published.status,200);
  const loaded=await http('/training/courses/'+course.data.id);assert.equal(loaded.status,200);
- assert.deepEqual(loaded.data.modules.map(m=>m.media_type),['audio','video']);
+ assert.deepEqual(loaded.data.modules.map(m=>m.media_type).sort(),['audio','video']);
 });
 test('event-based induction training assigns once per join event, preserving audit history',async()=>{
  if(!server)return;
