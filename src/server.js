@@ -12,6 +12,7 @@ app.get('/api/health',(req,res)=>res.json({ok:true,service:'rengy-pms-api',versi
 app.use('/api/auth',require('./routes/auth'));
 app.use('/api/employees',require('./routes/employees'));
 if(process.env.NODE_ENV!=='production'&&process.env.ENABLE_SETUP_ROUTE==='true')app.use('/api/setup',require('./routes/setup'));
+app.use('/api/branding',require('./routes/branding'));
 app.use('/api/import',require('./routes/import'));
 app.use('/api/training',require('./routes/training'));
 app.use('/api/intelligence',require('./routes/intelligence'));

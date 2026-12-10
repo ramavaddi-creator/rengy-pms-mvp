@@ -18,7 +18,7 @@ function contrast(a,b){let aa=luminance(a),bb=luminance(b);return (Math.max(aa,b
 function onPrimary(hex){return contrast(hex,'#FFFFFF')>=contrast(hex,'#152C3A')?'#FFFFFF':'#152C3A';}
 function safeUrl(raw){
  if(typeof raw!=='string'||raw.length>350)throw Error('Enter a valid public HTTPS website URL');
- let u;try{u=new URL(raw.startsWith('https://')?raw:'https://'+raw);}catch(e){throw Error('Invalid website URL');}
+ let u;try{if(raw.includes('://')&&!/^https?:\/\//i.test(raw))throw Error('Unsupported scheme');u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);}catch(e){throw Error('Invalid website URL');}
  if(u.protocol!=='https:'&&u.protocol!=='http:')throw Error('Only HTTPS or HTTP websites are supported');
  if(u.username||u.password||u.port&& !((u.protocol==='https:'&&u.port==='443')||(u.protocol==='http:'&&u.port==='80')))throw Error('Website address includes unsupported credentials or port');
  if(isIP(u.hostname)||!u.hostname.includes('.')||/(\.local|\.internal|\.test|\.localhost|\.example|\.invalid)$/i.test(u.hostname))throw Error('Website must be a public domain');

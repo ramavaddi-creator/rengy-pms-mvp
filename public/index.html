@@ -21,15 +21,102 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .hidden{display:none!important}.right{display:flex;gap:8px;align-items:center}.muted{color:#778c9d}
 #messages{position:sticky;top:0;z-index:20}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:0 0 auto}
 @media(max-width:640px){.top{align-items:flex-start}.card{padding:15px}.grid{grid-template-columns:1fr}}
+
+/* Rengy v1.2 design system — theme tokens, intentional hierarchy and mobile table cards */
+:root{
+ --primary:#087B81;--on-primary:#FFFFFF;--accent:#66C6AE;--bg:#F4F7FA;--surface:#FFFFFF;--text:#1C3043;
+ --muted:#61758A;--border:#DCE5EC;--shadow:0 7px 28px #18334810;
+ color-scheme:light;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+}
+body{background:var(--bg);min-width:300px;overflow-x:hidden}
+.top{position:relative;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);padding:17px max(20px,calc((100vw - 1260px)/2));min-height:82px}
+.brand{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.brand span{color:var(--primary)!important}.sub{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.3}
+#tenantName{font-weight:650;font-size:15px;letter-spacing:0;opacity:.9;color:var(--text)}
+#tenantName::before{content:" · ";color:#A6B5C1}
+#who{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
+main{max-width:1260px;margin:24px auto;padding:0 22px}
+.card{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:18px;padding:25px;margin-bottom:20px}
+h1{font-size:clamp(22px,2.2vw,30px);font-weight:740;letter-spacing:-.035em;line-height:1.22;margin:0 0 8px}
+h2{font-size:19px;letter-spacing:-.02em;color:var(--text)}
+h3{font-size:15px;color:var(--text)}
+p{color:var(--muted);font-size:14px;max-width:82ch}
+small{font-size:12px;color:var(--muted)}
+label{color:var(--text);font-size:13px;margin:13px 0 7px}
+button{background:var(--primary);color:var(--on-primary);min-height:44px;border-radius:10px;padding:10px 15px;transition:filter .15s,transform .15s}
+button:hover:not(:disabled){filter:brightness(.95)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.secondary{background:#EEF3F6;color:#244253;border:1px solid #DDE7ED}
+button.secondary:hover:not(:disabled){background:#E4EDF2}
+button.warn{background:#A33E35;color:#FFF}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.55}
+input,textarea,select{background:#FFFFFF;border:1px solid #C9D5DE;border-radius:10px;padding:11px 13px;color:#193042;max-width:100%;font-size:14px;min-height:44px}
+input::placeholder,textarea::placeholder{color:#7E8E9E}
+input:focus,textarea:focus,select:focus{border-color:var(--primary)}
+textarea{line-height:1.55;resize:vertical}
+nav{display:flex;flex-wrap:nowrap;gap:8px;overflow:auto;scrollbar-width:thin;padding:0 0 12px;position:sticky;top:0;z-index:7;background:var(--bg);margin-bottom:12px}
+nav button{white-space:nowrap;flex:none;background:#FFFFFF!important;color:#405669!important;border:1px solid var(--border)!important;min-height:44px;font-weight:600}
+nav button.active{color:var(--on-primary)!important;background:var(--primary)!important;border-color:var(--primary)!important}
+.grid{gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.metric{background:linear-gradient(160deg,#FFFFFF,#F8FAFB);border:1px solid var(--border);border-radius:14px;padding:19px}
+.metric strong{color:var(--primary);font-weight:750;font-size:30px;letter-spacing:-.04em}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--border);margin-top:12px}
+table{width:100%;min-width:480px;background:#FFFFFF;table-layout:auto}
+th{background:#F5F8FA;color:#50687A;font-size:12px;font-weight:700}
+td,th{padding:13px 12px;line-height:1.45;vertical-align:middle;text-align:left}
+td{color:#263B4A}
+tr:hover td{background:#FBFCFD}
+#messages:not(:empty){padding:13px 16px;margin-bottom:16px;box-shadow:0 5px 25px #152D3A11}
+#login{margin-top:clamp(30px,7vh,100px)!important}
+#login p{max-width:46ch}
+.theme-preview{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.theme-swatch{display:flex;align-items:center;gap:9px;background:#FAFBFC;border:1px solid var(--border);border-radius:12px;padding:10px;min-width:148px;font-size:13px;color:var(--text)}
+.swatch{height:32px;width:32px;border-radius:9px;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #C4D0D9}
+.review-status{padding:13px;border-radius:12px;background:#E9F7F3;color:#0C6757;font-size:13px}
+.row{gap:10px}.row button{min-width:fit-content}
+@media(max-width:760px){
+ .top{padding:12px 16px;gap:10px;min-height:72px}
+ .sub{font-size:10px;max-width:250px}
+ #tenantName{display:block;font-size:13px;margin-top:3px}#tenantName::before{content:""}
+ #who{max-width:105px;font-size:11px}
+ main{margin:14px auto;padding:0 12px}
+ nav{margin:0 -12px 10px;padding:0 12px 10px;top:0;overscroll-behavior-inline:contain}
+ nav button{font-size:13px;scroll-snap-align:start}
+ .card{padding:17px 15px;border-radius:14px;margin-bottom:13px}
+ h1{font-size:23px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metric{padding:14px}
+ .metric strong{font-size:24px}
+ .grid{grid-template-columns:1fr}
+ .right{gap:5px;align-items:flex-end;flex-direction:column}
+ .right button{min-height:36px;padding:6px 11px;font-size:12px}
+ input,select,textarea{font-size:16px}
+ .row{display:flex;align-items:stretch}
+ .scroll{overflow:visible;border:0}
+ table{display:block;min-width:0;width:100%}
+ thead{display:none}
+ tr{display:block;padding:10px 12px;margin:0 0 10px;background:#FFFFFF;border:1px solid var(--border);border-radius:12px;box-shadow:0 3px 12px #17334B0A}
+ td{display:flex;padding:8px 0;gap:10px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #EDF2F5;overflow-wrap:anywhere}
+ td:last-child{border-bottom:0}
+ td::before{content:attr(data-label);flex:0 0 38%;color:var(--muted);font-size:12px;font-weight:650;padding-top:3px}
+ td>button,td>.row{max-width:62%}
+ td .row{justify-content:flex-end;gap:6px}
+ td .row button{font-size:12px;padding:7px 8px;min-height:38px;white-space:normal}
+ .theme-swatch{min-width:calc(50% - 10px)}
+}
+@media(max-width:380px){.metric strong{font-size:21px}nav button{font-size:12px;padding:9px 10px}.brand{font-size:15px}}
+@media(prefers-reduced-motion:reduce){button{transition:none!important;transform:none!important}}
 </style></head>
-<body><header class="top"><div><div class="brand">RENGY <span style="color:#66ddc6">PERFORMANCE OS</span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
+<body><header class="top"><div><div class="brand">RENGY <span>PERFORMANCE OS</span><span id="tenantName"></span></div><div class="sub">Employee intelligence • Smart Import • Learning • Governed Automation</div></div><div class="right"><span id="who">Not signed in</span><button id="logout" class="secondary hidden">Log out</button></div></header>
 <main><div id="messages"></div>
 <section id="login" class="card" style="max-width:460px;margin:70px auto"><h1>Admin sign-in</h1><p>Sign in with an existing authorized Rengy account. Production demo passwords are disabled.</p>
 <label>Work email</label><input id="email" type="email" autocomplete="username">
 <label>Password</label><input id="password" type="password" autocomplete="current-password"><br><br><button id="loginBtn">Sign in</button>
 <p><small>For demos, use a development database with approved sample data. Do not import real staff data into a public demo.</small></p></section>
 <div id="workspace" class="hidden">
-<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="performance">Performance & KPIs</button><button class="secondary" data-tab="intel">Performance Intelligence</button></nav>
+<nav><button class="secondary" data-tab="dashboard">Executive overview</button><button class="secondary" data-tab="import">AI Smart Import</button><button class="secondary" data-tab="training">Learning & Development</button><button class="secondary" data-tab="performance">Performance & KPIs</button><button class="secondary" data-tab="intel">Performance Intelligence</button><button class="secondary" data-tab="branding">Company Branding</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
 <section id="import" class="tab hidden"><div class="card"><h1>Smart Employee Import</h1><p>Upload your existing Excel/CSV file or paste a table. The system matches column names, shows all required corrections together, and stages changes before approval.</p>
 <div class="grid"><div><label>Excel / CSV file</label><input id="employeeFile" type="file" accept=".xlsx,.xls,.csv,.tsv"></div><div><label>Source / mapping profile name</label><input id="sourceName" placeholder="Example: Company HR Master"></div></div>
@@ -80,6 +167,19 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="card"><h2>Automation governance</h2><div class="row"><span id="autoState" class="pill">Not configured</span><button id="toggleAuto" class="secondary">Enable recommendations</button><button id="scanBtn">Scan for follow-ups</button><button id="stopAuto" class="warn">Stop automation</button></div>
 <p><small>Actions remain proposals; this console never sends disciplinary notices, changes ratings or modifies compensation.</small></p>
 <h3>Proposed actions</h3><div id="autoActions" class="scroll"></div></div></section>
+<section id="branding" class="tab hidden">
+<div class="card"><h1>Company branding</h1><p>Apply a company's visual identity without editing code. Preview colors collected from public website HTML and stylesheets, review contrast, and approve the palette before applying it throughout the application.</p>
+<div class="notice">Your data stays in your organization's own environment. This feature reads public webpage styling only and does not collect login details, private pages or employee information.</div>
+<div class="grid">
+<div><label>Public company website</label><input id="brandUrl" type="url" placeholder="https://www.company.com" autocapitalize="off" spellcheck="false">
+<div class="row" style="margin-top:12px"><button id="detectBrand">Analyze website</button><button id="revertBrand" class="secondary">Undo preview</button></div></div>
+<div><label>Company / workspace name</label><input id="brandName" placeholder="Company name"></div>
+<div><label>Primary color</label><input id="brandPrimary" type="color" value="#087b81"><label>Accent color</label><input id="brandAccent" type="color" value="#66c6ae"></div>
+</div>
+<h3>Live preview</h3><div id="brandStatus" class="review-status">Default Rengy branding is active.</div>
+<div id="brandPalette" class="theme-preview"></div>
+<div class="row"><button id="saveBrand">Approve & apply to all screens</button><button class="secondary" id="resetBrand">Reset to Rengy defaults</button></div>
+<p><small>Automatically suggested colors are not applied until an administrator approves them. Color settings affect presentation only, not employee data or authorization.</small></p></div></section>
 </div></main>
 <script>
 (function(){
@@ -97,14 +197,14 @@ async function api(path,opts){
 function renderTable(host,heads,rows){
  const node=$(host);node.replaceChildren();const t=document.createElement('table'),thead=document.createElement('tr');
  for(const h of heads){const th=document.createElement('th');th.textContent=h;thead.appendChild(th);}
- t.appendChild(thead);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
+ t.appendChild(thead);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.dataset.label=heads[tr.children.length]||'';if(value instanceof Node)td.appendChild(value);else td.textContent=String(value==null?'':value);tr.appendChild(td);}t.appendChild(tr);}node.appendChild(t);
 }
 function metric(host,label,value){const box=document.createElement('div');box.className='metric';const n=document.createElement('strong');n.textContent=value;const txt=document.createElement('small');txt.textContent=label;box.append(n,txt);$(host).appendChild(box);}
 function option(sel,value,label){const el=document.createElement('option');el.value=value;el.textContent=label;$(sel).appendChild(el);}
 function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
 async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
-function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));}
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);});
+function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav [data-tab]').forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle('active',active);x.setAttribute('aria-current',active?'page':'false');});}
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='branding')execute(loadBrand);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
  token=r.token;admin=r.employee.isHRAdmin||r.employee.dept==='EXEC';$('password').value='';$('login').classList.add('hidden');$('workspace').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=r.employee.name+' · '+r.employee.role;
@@ -112,7 +212,7 @@ $('loginBtn').onclick=()=>execute(async()=>{
  document.querySelectorAll('.employee-only').forEach(el=>el.classList.toggle('hidden',admin));
  document.querySelectorAll('nav [data-tab]').forEach(el=>el.classList.toggle('hidden',!admin&&!['training','performance'].includes(el.dataset.tab)));
  employees=await api('/employees');const opts=employees.map(x=>[x.id,x.name+' ('+x.code+')']);allSelect('assignEmployee',opts);allSelect('briefEmployee',opts);
- allSelect('perfEmployee',opts);if(admin)await loadOverview();else{tab('training');await loadTraining();}
+ allSelect('perfEmployee',opts);if(admin){tab('dashboard');await loadOverview();}else{tab('training');await loadTraining();}await loadBrand();
  status('Signed in');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
@@ -311,5 +411,58 @@ async function listActions(){const a=await api('/intelligence/actions');renderTa
  const btn=document.createElement('button');btn.className='secondary';btn.textContent='Approve proposal';btn.onclick=()=>execute(async()=>{await api('/intelligence/actions/'+x.id+'/review',{method:'POST',data:{decision:'approved'}});await listActions();status('Proposal marked approved; no external action taken');});
  return [x.action_type,x.employee_id,JSON.stringify(x.evidence),btn];
 }));}
+
+const defaultTheme={brandName:'Rengy Performance OS',primary:'#087B81',accent:'#66C6AE'};
+let committedTheme={...defaultTheme};
+function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
+function lum(hex){return rgb(hex).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);}
+function cr(a,b){return (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);}
+function colorText(hex){return cr(hex,'#FFFFFF')>=cr(hex,'#152C3A')?'#FFFFFF':'#152C3A';}
+function paintTheme(theme){
+ const root=document.documentElement,primary=theme.primary||defaultTheme.primary,accent=theme.accent||defaultTheme.accent;
+ root.style.setProperty('--primary',primary);root.style.setProperty('--accent',accent);
+ root.style.setProperty('--on-primary',colorText(primary));
+ $('brandPrimary').value=primary;$('brandAccent').value=accent;
+ $('brandName').value=theme.brandName||defaultTheme.brandName;
+ $('brandUrl').value=theme.website||'';
+ $('tenantName').textContent=theme.brandName&&theme.brandName!==defaultTheme.brandName?theme.brandName:'';
+ $('brandPalette').replaceChildren();
+ for(const [name,value] of [['Primary',primary],['Accent',accent]]){
+  const outer=document.createElement('div');outer.className='theme-swatch';
+  const box=document.createElement('span');box.className='swatch';box.style.backgroundColor=value;
+  const txt=document.createElement('span');txt.textContent=name+' · '+value.toUpperCase();
+  outer.append(box,txt);$('brandPalette').appendChild(outer);
+ }
+ const ratio=cr(primary,colorText(primary));
+ $('brandStatus').textContent='Preview — '+(theme.brandName||'Rengy')+' · Primary contrast '+ratio.toFixed(1)+':1'+(ratio<4.5?' (review accessibility)':' (accessible for normal button text)');
+}
+async function loadBrand(){
+ const serverTheme=await api('/branding');
+ committedTheme={...defaultTheme,...serverTheme};
+ paintTheme(committedTheme);
+}
+$('detectBrand').onclick=()=>execute(async()=>{
+ if(!$('brandUrl').value)throw Error('Enter your public company website');
+ $('brandStatus').textContent='Analyzing the public website...';
+ const guess=await api('/branding/inspect',{method:'POST',data:{website:$('brandUrl').value.trim()}});
+ paintTheme(guess);status('Palette detected. Review the suggested colors before applying.');
+});
+for(const id of ['brandPrimary','brandAccent','brandName'])$(id).addEventListener('input',()=>{
+ const palette={brandName:$('brandName').value||defaultTheme.brandName,website:$('brandUrl').value,
+   primary:$('brandPrimary').value.toUpperCase(),accent:$('brandAccent').value.toUpperCase()};
+ paintTheme(palette);
+});
+$('revertBrand').onclick=()=>{paintTheme(committedTheme);status('Preview reverted.');};
+$('saveBrand').onclick=()=>execute(async()=>{
+ const palette={brandName:$('brandName').value.trim(),website:$('brandUrl').value.trim(),primary:$('brandPrimary').value,accent:$('brandAccent').value};
+ const saved=await api('/branding',{method:'PUT',data:palette});committedTheme={...defaultTheme,...saved};paintTheme(committedTheme);
+ status('Company branding saved and applied to this workspace');
+});
+$('resetBrand').onclick=()=>execute(async()=>{
+ if(!window.confirm('Reset this workspace to default Rengy branding?'))return;
+ const saved=await api('/branding/reset',{method:'POST',data:{}});committedTheme={...defaultTheme,...saved};paintTheme(committedTheme);
+ status('Rengy branding restored');
+});
+
 })();
 </script></body></html>
