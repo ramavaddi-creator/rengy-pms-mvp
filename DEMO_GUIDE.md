@@ -1,0 +1,38 @@
+# Rengy PMS — discovery call and demo guide
+
+**Goal:** demonstrate an adaptable performance + learning MVP, and learn the exact needs of manufacturing and marketing organizations. Do not describe it as a completed enterprise HRMS.
+
+## Setup
+
+Deploy privately or run locally with a synthetic development PostgreSQL database. Run migrations and create sample users with SEED_DEMO_PASSWORD (development only). Confirm GitHub Actions passes. Open the application on the server root URL.
+
+## Demo 1 — Employee onboarding without Excel reformatting
+
+Paste the following CSV into the Smart Import tab:
+
+Emp No,Staff Name,Division,Mobile,DOJ
+DEMO-301,Anita Rao,Marketing,9876501001,2024-05-24
+DEMO-302,Arun Mehta,Manufacturing,9876501002,2025-06-24
+DEMO-303,Meera Patel,Operations,9876501003,2025-07-12
+
+Click Analyze & stage. Show detected field mappings, all corrections on one screen, preview, then approve the database transaction. The customer should not need to rearrange their original Excel headings.
+
+## Demo 2 — Training and development
+
+From Learning & Development, create or import draft starter courses for workplace safety and campaign measurement. Review, publish, add lessons/resources, assign to a sample employee, and inspect training analytics.
+
+Sign in as the employee (development demo only): view assigned courses, open lessons, answer an assessment if one has been created, submit completion. Sign back in as an admin/authorized manager and verify the completion. Explain that the verifier checks evidence instead of auto-awarding a certification.
+
+## Demo 3 — Performance intelligence and governance
+
+Show executive metrics, select an employee for an evidence-backed manager briefing, enable recommendations and scan for proposed coaching/training follow-ups. Demonstrate the STOP control. Nothing sends messages, adjusts ratings or makes adverse employee decisions.
+
+## Discovery questions
+
+Ask about organization size, existing HR data formats, review cycle and scoring, skills/competencies, training delivery formats, accreditation requirements, manager hierarchy, payroll and attendance integration, reporting/dashboard needs, access/privacy standards, pilot budget and deadline.
+
+## Acceptance and limitations
+
+- Demonstrable: schema migrations, test-backed API, smart import, courses, lessons, assignments, quizzes, employee progress, manager verification, reviewed recommendations.
+- Not demonstrated in the repository: hosted private staging URL, production security assessment, real HR acceptance, SCORM/xAPI/video hosting, autonomous scheduled agents, real AI model connection, per-customer tenant isolation, or certified compliance training.
+- Do not use live employee records for the demo. The source repository is public and has not been merged or production-deployed.
