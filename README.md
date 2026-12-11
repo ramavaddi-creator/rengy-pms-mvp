@@ -121,3 +121,9 @@ The neutral PMS placeholder icon is an inline editable SVG (no proprietary brand
 - No production deployment, security penetration test, corporate mailbox OAuth, approved antivirus service or real R2 configuration has been verified. Public demo is fictional data only.
 
 Full architectural and acceptance boundaries: [release document](docs/RELEASE_1_2_ARCHITECTURE.md).
+
+## Release 1.3 — 2027 executive reporting and automatic review minutes
+
+The **2027 Reports** tab provides calendar/fiscal reporting sourced from actual KPI, review, training, verified task and evidence records. Export an SVG infographic, aggregate CSV or print briefing. Future empty months are not projected. The public demo is explicitly fictional. Small-team performance averages are suppressed.
+
+Submitting a completed manager review automatically creates an evidence-grounded **MoM draft**, linked to that review in the same database transaction. It is **not proof of a meeting**. Managers record actual discussion and agreed decisions, create measurable actions, and confirm when the meeting actually happened before approval. Employees acknowledge receipt, not agreement. Approved minutes are locked. See docs/RELEASE_1_3_REPORTS_MOM.md.

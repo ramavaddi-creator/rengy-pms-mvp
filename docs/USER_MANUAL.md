@@ -137,3 +137,11 @@ For deployment issues, consult the CI run in GitHub Actions and the Netlify prev
 **Self diagnostics.** Insights → Operational self-diagnostics shows incidents and suggested repair steps. Optional watchdog records configuration problems and may mark recovered database incidents resolved after a successful read-only probe. It cannot rewrite code, patch production or modify employee records.
 
 **Boundaries.** No production Gmail/Outlook sync, SCORM/xAPI LRS, SSO/MFA, full multi-company isolation, external notification gateway, load/pentest certification or production media scanner integration is included.
+
+## 20. 2027 reporting and infographic dashboard
+
+HR administrators open **2027 Reports**, choose Calendar Year or Fiscal Year 2027, and select Refresh. The configured fiscal month determines the FY2027 start. The dashboard presents recorded KPIs, completed appraisals, training assignments and completions, independently verified workplace outcomes, reviewed evidence and approved meeting minutes, plus a monthly trend and department comparison. Export a high-resolution SVG infographic or aggregate CSV; print from the browser. The system never invents future measurements. The public demo clearly marks all example figures as fictional. Active employee headcount and pending queues are current, not historical snapshots.
+
+## 21. Automatically drafted review MoM
+
+When a manager submits a completed performance review, the system immediately creates a factual, review-linked minutes draft. It uses recorded scores, KPI attainment, approved evidence and verified learning tasks. It does not assume the meeting took place or fabricate decisions. The authorized manager records what was actually discussed, adds decisions and measurable follow-up tasks, then explicitly confirms the real meeting date before approving. The employee can read approved minutes and acknowledge receipt without agreeing to the rating. Follow-up task results can be submitted and independently verified. Approved content is locked. No audio recording or automatic external email delivery occurs.

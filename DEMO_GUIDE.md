@@ -51,3 +51,7 @@ Use **Settings** to enter a fictional company name, adjust color branding, and c
 ## Evidence-first product demo
 
 Use fictional employees, Q3/Q4 KPI comparisons, staged appraisal evidence, the manager verification button, before/after learning checks and a measured practical task. Emphasize that the static browser-only demonstration shows simulated data and has no connection to real corporate mailboxes, real model calls or private R2 uploads. AI output in the public demo is deterministic; live integrations require explicit access and independent testing.
+
+## New demo — 2027 executive insights and review minutes
+
+Demonstrate the **2027 Reports** tab using its clearly labeled fictional dataset and infographic SVG download. Then select a test employee with a pending self-assessment, submit the manager review, and show the automatically created draft minutes. Explain that real meeting notes, decisions and follow-up actions must be entered and confirmed before MoM approval. Synthetic demonstrations are never production metrics.
