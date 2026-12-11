@@ -79,6 +79,6 @@ test('2027 infographic reports and immediate review MoM work on both responsive 
   assert.match(html,/A MoM draft is created automatically|MoM draft is created automatically|Completing a manager appraisal immediately creates/);
  }
  const api=fs.readFileSync('demo/demo-api.js','utf8');
- for(const value of ['/reports/annual','/reports/annual.csv','/review-mom/employee/',
-  '/review-mom/actions/'])assert.ok(api.includes(value),'synthetic API '+value+' missing');
+ for(const value of ['/reports/annual','/reports/annual.csv','momEmployee=path.match','momActionSubmit=path.match'])
+  assert.ok(api.includes(value),'synthetic API '+value+' missing');
 });
