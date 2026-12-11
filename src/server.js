@@ -46,6 +46,7 @@ app.use('/api/goals',require('./routes/goals'));
 app.use('/api/agent',require('./routes/agent'));
 app.use('/api/learning-evidence',require('./routes/learning-evidence'));
 app.use('/api/review-mom',require('./routes/review-mom'));
+app.use('/api/reports',require('./routes/reports'));
 app.use('/api/ops',require('./routes/ops'));
 app.use('/api/import',require('./routes/import'));
 app.use('/api/training-media',require('./routes/training-media'));
