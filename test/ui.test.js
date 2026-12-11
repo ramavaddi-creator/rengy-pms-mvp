@@ -68,3 +68,17 @@ test('AI coaching, evidence, task impact, private uploads and operator controls 
  for(const endpoint of ['/agent/consent','/ops/health','/learning-evidence/evidence','/evidence-files/status'])
   assert.ok(shim.includes(endpoint),'Demo path '+endpoint+' missing');
 });
+
+test('2027 infographic reports and immediate review MoM work on both responsive surfaces',()=>{
+ for(const file of ['public/index.html','demo/index.html']){
+  const html=fs.readFileSync(file,'utf8');
+  for(const id of ['reports','reportYear','reportBasis','reportRefresh','reportDownload','reportCsv',
+   'reportChart','reportMetrics','reportInsights','reportDepartments','reviewMomCard','reviewMomState',
+   'reviewMomNotes','reviewMomSave','reviewMomApprove','reviewActionAdd','reviewMomAcknowledge','reviewMomDownload'])
+   assert.ok(html.includes('id="'+id+'"'),id+' missing in '+file);
+  assert.match(html,/A MoM draft is created automatically|MoM draft is created automatically|Completing a manager appraisal immediately creates/);
+ }
+ const api=fs.readFileSync('demo/demo-api.js','utf8');
+ for(const value of ['/reports/annual','/reports/annual.csv','/review-mom/employee/',
+  '/review-mom/actions/'])assert.ok(api.includes(value),'synthetic API '+value+' missing');
+});
