@@ -35,7 +35,9 @@ const data={
  assignments:[{id:'A1',course_id:'C1',employee_id:'E2',assigned_by:'E0',due_date:'2026-12-05',status:'submitted',progress:100,created_at:'2026-12-01'},
  {id:'A2',course_id:'C2',employee_id:'E1',assigned_by:'E0',due_date:'2026-12-20',status:'in_progress',progress:50,created_at:'2026-12-01'},
  {id:'A3',course_id:'C1',employee_id:'E6',assigned_by:'E0',due_date:'2026-12-05',status:'assigned',progress:0,created_at:'2026-12-01'}],
- assessments:[],ratings:[],growth:{},checkins:[],actions:[],imports:new Map(),
+ assessments:[],ratings:[
+  {id:301,employee_id:'E2',cycle:'Q4 FY26',self_score:4,self_notes:'Improved inspection evidence reporting; more practice needed.',status:'awaiting-manager'}
+ ],moms:[],growth:{},checkins:[],actions:[],imports:new Map(),
  settings:{enabled:false,max_actions_per_run:50,mode:'recommendations-only'},
  aiConsented:false,incidents:[{id:'I1',category:'training_worker',severity:'warning',description:'Example: Recurrence monitor paused in a fictional environment',event_count:1,status:'open',suggested_fix:'Verify worker configuration and review application logs. No changes are made in this demo.'}],
  organizationSettings:{companyName:'Your organization',industry:'',website:'',contactEmail:'',contactPhone:'',address:'',timezone:'Asia/Kolkata',fiscalStartMonth:4,employeeFields:[],performance:{cycleFrequency:'quarterly',reviewNoticeDays:14},training:{defaultDueDays:14,autoAssignEnabled:false}},
@@ -86,6 +88,57 @@ function preview(rows,map){const issues=[],sample=[];rows.forEach((row,i)=>{
  sample.push(r);
 });return {issues,sample,ready:rows.length-new Set(issues.map(x=>x.row)).size};}
 function urlPath(url){const u=new URL(String(url),location.href);return u.pathname.slice(u.pathname.indexOf('/api/')+4).replace(/\/$/,'')||'/';}
+function synthetic2027Report(year,basis){
+ const start=basis==='fiscal'?data.organizationSettings.fiscalStartMonth||4:1;
+ const months=Array.from({length:12},(_,i)=>new Date(Date.UTC(year,start-1+i,1)).toISOString().slice(0,7));
+ const demo2027=year===2027;
+ const train=demo2027?[2,3,3,4,5,2,4,4,3,5,3,4]:Array(12).fill(0);
+ const review=demo2027?[0,0,2,0,0,1,0,0,2,0,0,1]:Array(12).fill(0);
+ const trend=months.map((month,i)=>({month,trainingAssigned:train[i]+(demo2027?1:0),
+  trainingCompleted:train[i],reviewsCompleted:review[i],evidenceApproved:review[i]*2,momApproved:review[i]}));
+ const sum=(arr)=>arr.reduce((a,b)=>a+b,0);
+ const departments=[
+  {id:'MFG',name:'Manufacturing',active:2,total:2,kpis:demo2027?10:0,attainment:null,reviews:demo2027?2:0,
+   averageRating:null,assigned:demo2027?18:0,completed:demo2027?16:0,verifiedTasks:demo2027?5:0,
+   improvedTasks:demo2027?4:0,knowledgePairs:demo2027?2:0,knowledgeChange:null,approvedEvidence:demo2027?5:0,approvedMom:demo2027?2:0,suppressed:true},
+  {id:'MKT',name:'Marketing',active:3,total:3,kpis:demo2027?12:0,attainment:null,reviews:demo2027?3:0,
+   averageRating:null,assigned:demo2027?16:0,completed:demo2027?13:0,verifiedTasks:demo2027?4:0,
+   improvedTasks:demo2027?3:0,knowledgePairs:demo2027?2:0,knowledgeChange:null,approvedEvidence:demo2027?5:0,approvedMom:demo2027?3:0,suppressed:true},
+  {id:'OPS',name:'Operations & Admin',active:3,total:3,kpis:demo2027?10:0,attainment:null,reviews:demo2027?1:0,
+   averageRating:null,assigned:demo2027?10:0,completed:demo2027?9:0,verifiedTasks:demo2027?3:0,
+   improvedTasks:demo2027?2:0,knowledgePairs:demo2027?1:0,knowledgeChange:null,approvedEvidence:demo2027?3:0,approvedMom:demo2027?1:0,suppressed:true}
+ ];
+ const summary={activeEmployees:8,totalEmployees:8,measuredKpis:demo2027?32:0,
+  reviewsCompleted:sum(review),trainingAssigned:demo2027?44:0,trainingCompleted:sum(train),
+  verifiedTaskOutcomes:demo2027?12:0,improvedTaskOutcomes:demo2027?9:0,
+  verifiedKnowledgePairs:demo2027?5:0,approvedEvidence:demo2027?13:0,approvedMom:sum(review),
+  currentPendingEvidence:data.evidence.filter(e=>e.status==='proposed').length,
+  currentMomDrafts:data.moms.filter(m=>m.status==='draft').length,currentOverdueMomActions:0,expiringCertifications:0};
+ const insights=[demo2027?
+  {type:'demo',title:'Illustrative 2027 performance signals',detail:'All figures are fictional examples for discussion. No live employer data or verified forecast is shown.'}:
+  {type:'waiting',title:'No sample measurements in this year',detail:'A customer deployment will populate reports from real dated review, training and evidence records.'}];
+ return {demo:true,period:{year,basis,label:(basis==='fiscal'?'FY':'CY')+year,months},
+  asOf:new Date().toISOString(),company:{name:'Sample PMS Organization',industry:'Synthetic demonstration'},
+  summary,departments,trend,insights,caveats:[
+   'PUBLIC SYNTHETIC DEMO – example data only, not live or forecast records.',
+   'Private department scores are suppressed when fewer than five active employees are present.',
+   'Workplace outcome associations do not prove training causation.',
+   'Current headcount describes the demo snapshot; historical values are not inferred.',
+   'A real customer deployment generates reports from PostgreSQL after migration and configuration.'
+  ]};
+}
+function sampleMom(r){
+ return {id:id('MOM'),employeeId:r.employee_id,cycle:r.cycle,status:'draft',meetingHeldAt:null,
+  meetingNotes:'',decisions:[],actions:[],generated:{
+   heading:'Performance review – '+r.cycle,summary:'Automatically generated from the recorded review. Not a record of a meeting.',
+   recordedScores:{self:r.self_score,manager:r.manager_score,final:r.final_score},
+   achievements:['Recorded work and KPI observations are available for review.'],
+   improvementAreas:['Discuss consistent baseline measurement and next-quarter priorities.'],
+   trainingOutcomes:[],approvedEvidence:[],discussionPrompts:['Validate results and agreed success measures.','Confirm required support and follow-up dates.'],
+   notice:'DRAFT ONLY. No discussion, decision or meeting is assumed.'
+  }};
+}
+
 window.fetch=(original=>async(url,opts={})=>{
  const uri=String(url);if(!new URL(uri,location.href).pathname.startsWith('/api/'))return original(url,opts);
  const path=urlPath(uri),method=(opts.method||'GET').toUpperCase(),p=opts.body?JSON.parse(opts.body):{};
@@ -202,6 +255,57 @@ if(path==='/evidence-files/status')return json({enabled:false,privateStorageRead
  if(evidenceFileList&&method==='GET')return json([]);
  const privateFile=path.match(/^\/evidence-files\/([^/]+)\/view$/);
  if(privateFile)return fail('Private attachments are intentionally unavailable in the public synthetic demo.',404);
+if(path==='/reports/annual'&&method==='GET'){
+  const q=new URL(uri,location.href).searchParams,year=Number(q.get('year')||2027),basis=q.get('basis')||'calendar';
+  if(!Number.isInteger(year)||year<2020||year>2035||!['calendar','fiscal'].includes(basis))return fail('Invalid year or basis');
+  return json(synthetic2027Report(year,basis));
+ }
+ if(path==='/reports/annual.csv'&&method==='GET'){
+  const q=new URL(uri,location.href).searchParams,year=Number(q.get('year')||2027),basis=q.get('basis')||'calendar';
+  if(!Number.isInteger(year)||year<2020||year>2035||!['calendar','fiscal'].includes(basis))return fail('Invalid year or basis');
+  const d=synthetic2027Report(year,basis);
+  const rows=['Department,Active staff now,KPIs,Reviews,Training completed,Verified tasks',
+   ...d.departments.map(x=>[x.name,x.active,x.kpis,x.reviews,x.completed,x.verifiedTasks].join(','))];
+  return Promise.resolve(new Response(rows.join('\r\n'),{status:200,headers:{'content-type':'text/csv'}}));
+ }
+ const momEmployee=path.match(/^\/review-mom\/employee\/([^/]+)$/);
+ if(momEmployee&&method==='GET'){
+  const cycle=new URL(uri,location.href).searchParams.get('cycle');
+  const m=data.moms.find(x=>x.employeeId===momEmployee[1]&&x.cycle===cycle);
+  return m?json(m):fail('No review meeting draft for this cycle',404);
+ }
+ const momActionSubmit=path.match(/^\/review-mom\/actions\/([^/]+)\/submit$/);
+ if(momActionSubmit&&method==='POST'){
+  const m=data.moms.find(x=>x.actions.some(a=>a.id===momActionSubmit[1]));if(!m)return fail('Missing action',404);
+  const a=m.actions.find(x=>x.id===momActionSubmit[1]);a.status='submitted';a.evidence_note=p.evidenceNote;return json(a);
+ }
+ const momActionVerify=path.match(/^\/review-mom\/actions\/([^/]+)\/verify$/);
+ if(momActionVerify&&method==='POST'){
+  const m=data.moms.find(x=>x.actions.some(a=>a.id===momActionVerify[1]));if(!m)return fail('Missing action',404);
+  const a=m.actions.find(x=>x.id===momActionVerify[1]);a.status='verified';return json(a);
+ }
+ const momEdit=path.match(/^\/review-mom\/([^/]+)$/);
+ if(momEdit&&method==='PATCH'){
+  const m=data.moms.find(x=>x.id===momEdit[1]);if(!m||m.status!=='draft')return fail('Draft unavailable',409);
+  m.meetingNotes=p.meetingNotes;m.decisions=p.decisions||[];return json({ok:true,status:m.status});
+ }
+ const momAction=path.match(/^\/review-mom\/([^/]+)\/actions$/);
+ if(momAction&&method==='POST'){
+  const m=data.moms.find(x=>x.id===momAction[1]);if(!m||m.status!=='draft')return fail('Draft required',409);
+  const a={id:id('MOMA'),owner_id:m.employeeId,title:p.title,success_measure:p.successMeasure,due_date:p.dueDate,status:'open'};
+  m.actions.push(a);return json(a,201);
+ }
+ const momApprove=path.match(/^\/review-mom\/([^/]+)\/approve$/);
+ if(momApprove&&method==='POST'){
+  const m=data.moms.find(x=>x.id===momApprove[1]);if(!m||m.status!=='draft')return fail('Draft unavailable',409);
+  if(!m.meetingNotes||!p.confirmMeetingHeld)return fail('Actual meeting confirmation and notes required',422);
+  m.status='approved';m.meetingHeldAt=p.meetingHeldAt;return json({id:m.id,status:m.status});
+ }
+ const momAck=path.match(/^\/review-mom\/([^/]+)\/acknowledge$/);
+ if(momAck&&method==='POST'){
+  const m=data.moms.find(x=>x.id===momAck[1]);if(!m||m.status!=='approved')return fail('Approved MoM required',409);
+  m.status='acknowledged';m.employeeResponse=p.response||'';return json({status:m.status,receiptOnly:true});
+ }
 if(path==='/training-media/status')return json({enabled:false,storageConfigured:false,requiresMalwareScan:true});
  if(path==='/employees/org-chart')return json({nodes:data.employees.map(e=>({id:e.id,name:e.name,manager_id:e.managerId||null,dept_id:e.dept,role:e.role})),scope:'organization'});
  if(path==='/goals'&&method==='GET'){
@@ -303,7 +407,7 @@ if(path==='/branding'&&method==='GET')return json(data.branding);
  if(path==='/checkins'&&method==='POST'){data.checkins.push(p);return json({ok:true});}
  if(path==='/ratings/self'&&method==='POST'){data.ratings.push({...p,employee_id:'E0',status:'awaiting-manager'});return json({ok:true});}
  const manager=path.match(/^\/ratings\/manager\/([^/]+)$/);
- if(manager&&method==='POST'){const e=data.ratings.find(x=>x.employee_id===manager[1]&&x.cycle===p.cycle);if(!e)return fail('Self-review is required first',404);Object.assign(e,{manager_score:p.managerScore,final_score:p.managerScore,status:'completed'});return json({ok:true});}
+ if(manager&&method==='POST'){const e=data.ratings.find(x=>x.employee_id===manager[1]&&x.cycle===p.cycle);if(!e)return fail('Self-review is required first',404);if(e.status!=='awaiting-manager')return fail('Review already completed',409);Object.assign(e,{manager_score:p.managerScore,manager_notes:p.managerNotes,final_score:Math.round((Number(e.self_score)*.4+Number(p.managerScore)*.6)*10)/10,status:'completed'});const m=sampleMom(e);data.moms.push(m);return json({ok:true,finalScore:e.final_score,mom:{id:m.id,status:'draft',autoGenerated:true}});}
  if(path==='/kpis/submissions')return json([]);
  if(path==='/intelligence/settings'&&method==='GET')return json(data.settings);
  if(path==='/intelligence/settings'&&method==='PUT'){data.settings={...data.settings,enabled:p.enabled};return json(data.settings);}
