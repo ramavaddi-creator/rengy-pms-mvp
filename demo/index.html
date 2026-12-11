@@ -22,6 +22,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 #messages{position:sticky;top:0;z-index:20}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:0 0 auto}
 @media(max-width:640px){.top{align-items:flex-start}.card{padding:15px}.grid{grid-template-columns:1fr}}
 
+
+.report-hero{border-top:5px solid #13bcae;background:linear-gradient(130deg,#fff 67%,#e7faf7)}
+#reportLabel{color:#15477f;font-size:30px;display:block}
+#reportState{display:block}
+.report-chart{min-height:265px;width:100%;overflow:hidden}
+.report-chart svg{max-width:100%;height:auto}
+.report-insight{background:#f5fafb;border-left:4px solid #13bcae;padding:12px 14px;border-radius:9px;margin:12px 0}
+.report-insight p{margin:6px 0 0;font-size:13px}
+@media print{.top,nav,#messages,.row button,#reportRefresh,#reportDownload,#reportCsv,#reportPrint{display:none!important}
+ .tab{display:none!important}#reports{display:block!important}.card{box-shadow:none;break-inside:avoid}}
+
 /* PMS v1.2 design system — theme tokens, intentional hierarchy and mobile table cards */
 :root{
  --primary:#087B81;--on-primary:#FFFFFF;--accent:#66C6AE;--bg:#F4F7FA;--surface:#FFFFFF;--text:#1C3043;
@@ -145,8 +156,24 @@ tr:hover td{background:#FBFCFD}
 <label>New password, 12 characters or more</label><input id="resetNewPassword" type="password" autocomplete="new-password">
 <button id="resetPasswordBtn">Change password</button></div><p><small>No account is created; all records are illustrative and reset on refresh.</small></p></section>
 <div id="workspace" class="hidden">
-<nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
+<nav aria-label="Application navigation"><button class="secondary" data-tab="dashboard">Overview</button><button class="secondary admin-only" data-tab="reports">2027 Reports</button><button class="secondary" data-tab="import">Employees</button><button class="secondary" data-tab="training">Training</button><button class="secondary" data-tab="performance">Goals & Reviews</button><button class="secondary" data-tab="intel">Insights</button><button class="secondary" data-tab="settings">Settings</button></nav>
 <section id="dashboard" class="tab"><div class="card"><h1>Executive overview</h1> <a class="context-help" href="./help.html#start" target="_blank" rel="noopener" aria-label="Help with Executive overview">How it works ↗</a><p>Live, database-backed reporting. No fabricated AI scores.</p><div id="overviewMetrics" class="metrics"></div><h3>Department coverage</h3><div id="departmentTable"></div></div></section>
+<section id="reports" class="tab hidden admin-only">
+<div class="card report-hero"><div class="row" style="justify-content:space-between"><div>
+<span class="pill">DATA-DRIVEN · 2027 READY</span><h1>Performance & Learning Intelligence</h1>
+<p>Executive reporting from recorded KPIs, training, verified work outcomes and reviews. No fabricated forecasts.</p></div>
+<div><strong id="reportLabel">CY2027</strong><small id="reportState">Choose reporting period</small></div></div>
+<div class="grid"><div><label>Reporting year</label><select id="reportYear"><option>2026</option><option selected>2027</option><option>2028</option><option>2029</option><option>2030</option></select></div>
+<div><label>Reporting period</label><select id="reportBasis"><option value="calendar">Calendar year</option><option value="fiscal">Company fiscal year</option></select></div></div>
+<div class="row" style="margin-top:16px"><button id="reportRefresh">Refresh</button><button id="reportDownload" class="secondary">Download infographic (SVG)</button>
+<button id="reportCsv" class="secondary">Export aggregate CSV</button><button id="reportPrint" class="secondary">Print briefing</button></div>
+<p><small>FY2027 starts in the company's configured fiscal-start month. Dates and results come from recorded data, not AI projections.</small></p></div>
+<div class="card"><h2>Organization scorecard</h2><div id="reportMetrics" class="metrics"></div></div>
+<div class="grid"><div class="card"><h2>Monthly performance signals</h2><p>Verified learning completions and finished appraisals</p><div id="reportChart" class="report-chart"></div></div>
+<div class="card"><h2>Evidence-driven observations</h2><div id="reportInsights" aria-live="polite"></div></div></div>
+<div class="card"><h2>Department measurements</h2><p>Scores for groups smaller than five active employees are suppressed.</p><div id="reportDepartments" class="scroll"></div></div>
+<div class="card"><h2>Data quality and limitations</h2><div id="reportCaveats"></div></div>
+</section>
 <section id="import" class="tab hidden">
 <div class="card admin-only">
 <h1>Employees</h1> <a class="context-help" href="./help.html#employees" target="_blank" rel="noopener" aria-label="Help with Employees">How it works ↗</a><p>Add or update a person in seconds, or import the company's existing spreadsheet below. Custom fields come from Company Settings.</p>
@@ -399,7 +426,7 @@ function option(sel,value,label){const el=document.createElement('option');el.va
 function allSelect(sel,opts){$(sel).replaceChildren();for(const o of opts)option(sel,o[0],o[1]);}
 async function execute(fn){try{await fn();}catch(e){status(e.message,true);}}
 function tab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==name));document.querySelectorAll('nav [data-tab]').forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle('active',active);x.setAttribute('aria-current',active?'page':'false');});}
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='import')execute(loadPeople);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{tab(btn.dataset.tab);if(btn.dataset.tab==='dashboard')execute(loadOverview);if(btn.dataset.tab==='reports')execute(loadReports);if(btn.dataset.tab==='import')execute(loadPeople);if(btn.dataset.tab==='training')execute(loadTraining);if(btn.dataset.tab==='performance')execute(loadPerformance);if(btn.dataset.tab==='intel')execute(loadIntel);if(btn.dataset.tab==='settings')execute(loadSettings);});
 $('loginBtn').onclick=()=>execute(async()=>{
  const r=await api('/auth/login-password',{method:'POST',data:{email:$('email').value,password:$('password').value}});
  token=r.token;
@@ -420,6 +447,105 @@ $('resetPasswordBtn').onclick=()=>execute(async()=>{
  status('Password updated. Sign in using the new password.');
 });
 $('logout').onclick=()=>{token='';window.location.reload();};
+
+let currentReport=null;
+function xmlNode(tag,attrs={},value){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+ if(value!==undefined)el.textContent=String(value);
+ return el;
+}
+function saveDownload(blob,name){
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1200);
+}
+function trendGraph(svg,rows,width=760,height=300){
+ const left=42,bottom=45,chartH=height-90,step=(width-left-15)/12;
+ const max=Math.max(1,...rows.map(x=>Math.max(x.trainingCompleted,x.reviewsCompleted)));
+ svg.setAttribute('viewBox','0 0 '+width+' '+height);
+ svg.setAttribute('role','img');svg.setAttribute('aria-label','Monthly verified training and performance reviews');
+ svg.appendChild(xmlNode('line',{x1:left,y1:height-bottom,x2:width-15,y2:height-bottom,stroke:'#ccdae4'}));
+ rows.forEach((r,i)=>{
+  const x=left+i*step,h1=r.trainingCompleted/max*chartH,h2=r.reviewsCompleted/max*chartH,w=Math.max(4,step*.27);
+  svg.appendChild(xmlNode('rect',{x:x+3,y:height-bottom-h1,width:w,height:h1,rx:3,fill:'#0ba99c'}));
+  svg.appendChild(xmlNode('rect',{x:x+5+w,y:height-bottom-h2,width:w,height:h2,rx:3,fill:'#2158ac'}));
+  svg.appendChild(xmlNode('text',{x:x+step/2,y:height-20,'text-anchor':'middle','font-size':13,fill:'#546e82'},r.month.slice(5)));
+ });
+ svg.appendChild(xmlNode('text',{x:15,y:22,'font-size':14,fill:'#476477'},'Peak '+max));
+}
+async function loadReports(){
+ const year=$('reportYear').value,basis=$('reportBasis').value;
+ const r=await api('/reports/annual?year='+encodeURIComponent(year)+'&basis='+encodeURIComponent(basis));
+ currentReport=r;$('reportLabel').textContent=r.period.label;
+ const events=r.summary.measuredKpis+r.summary.trainingAssigned+r.summary.reviewsCompleted;
+ $('reportState').textContent=(r.demo?'SYNTHETIC DEMO · ':'')+(events?'Recorded activity':'No activity recorded');
+ $('reportMetrics').replaceChildren();
+ const cards=[['Employees active now',r.summary.activeEmployees],['Measured KPIs',r.summary.measuredKpis],
+ ['Completed reviews',r.summary.reviewsCompleted],['Training assigned',r.summary.trainingAssigned],
+ ['Training completed',r.summary.trainingCompleted],['Verified work tasks',r.summary.verifiedTaskOutcomes],
+ ['Approved evidence',r.summary.approvedEvidence],['Approved MoM',r.summary.approvedMom]];
+ for(const [label,n] of cards)metric('reportMetrics',label,String(n));
+ const chart=xmlNode('svg',{width:'100%',height:300});trendGraph(chart,r.trend);
+ $('reportChart').replaceChildren(chart);
+ const out=$('reportInsights');out.replaceChildren();
+ if(!r.insights.length){const p=document.createElement('p');p.textContent='No flagged concerns within the recorded information.';out.appendChild(p);}
+ for(const item of r.insights){
+  const box=document.createElement('div');box.className='report-insight';
+  const title=document.createElement('strong');title.textContent=item.title;
+  const p=document.createElement('p');p.textContent=item.detail;box.append(title,p);out.appendChild(box);
+ }
+ renderTable('reportDepartments',['Department','Active now','KPIs','Attainment','Reviews','Training done','Verified tasks','Evidence'],
+  r.departments.map(d=>[d.name,d.active,d.kpis,d.suppressed?'Private (small group)':d.attainment===null?'No data':d.attainment+'%',
+   d.reviews,d.completed,d.verifiedTasks,d.approvedEvidence]));
+ const caveats=$('reportCaveats');caveats.replaceChildren();
+ for(const text of r.caveats){const p=document.createElement('p');p.textContent='• '+text;caveats.appendChild(p);}
+}
+function reportInfographic(r){
+ const svg=xmlNode('svg',{xmlns:'http://www.w3.org/2000/svg',width:1200,height:1560,viewBox:'0 0 1200 1560'});
+ const rect=(x,y,w,h,fill,rx=20)=>svg.appendChild(xmlNode('rect',{x,y,width:w,height:h,rx,fill}));
+ const txt=(x,y,v,size=26,fill='#163b62',weight=500)=>svg.appendChild(xmlNode('text',{
+  x,y,'font-size':size,fill,'font-family':'Arial,Helvetica,sans-serif','font-weight':weight},v));
+ rect(0,0,1200,1560,'#f4f8fa',0);rect(0,0,1200,255,'#102c57',0);rect(65,55,155,9,'#17bcae',5);
+ txt(65,126,'PERFORMANCE & LEARNING INTELLIGENCE',32,'#ffffff',800);
+ txt(65,205,r.company.name+' • '+r.period.label,34,'#8af6de',700);
+ const tiles=[['Active employees',r.summary.activeEmployees],['KPIs measured',r.summary.measuredKpis],
+ ['Reviews completed',r.summary.reviewsCompleted],['Training completed',r.summary.trainingCompleted],
+ ['Verified work tasks',r.summary.verifiedTaskOutcomes],['Evidence approved',r.summary.approvedEvidence]];
+ tiles.forEach((t,i)=>{const x=65+(i%3)*360,y=300+Math.floor(i/3)*175;
+  rect(x,y,325,145,'#ffffff',18);txt(x+22,y+48,t[0],21,'#526e81');txt(x+22,y+112,String(t[1]),54,'#087b81',750);
+ });
+ txt(70,730,'MONTHLY VERIFIED TRAINING & REVIEWS',30,'#15385c',750);
+ const chart=xmlNode('svg',{x:70,y:760,width:1060,height:345});svg.appendChild(chart);
+ trendGraph(chart,r.trend,1060,345);
+ txt(70,1165,'DEPARTMENT ACTIVE STAFF (CURRENT)',29,'#15385c',750);
+ r.departments.slice(0,6).forEach((d,i)=>{
+  const y=1210+i*44,max=Math.max(1,r.summary.activeEmployees);
+  txt(70,y,d.name.slice(0,23),19);
+  rect(390,y-22,590,23,'#e2eaf0',11);rect(390,y-22,Math.max(2,590*d.active/max),23,'#12afa2',11);
+  txt(1005,y,String(d.active),20,'#15385c',700);
+ });
+ rect(65,1512,1070,2,'#bdcfd9',1);
+ txt(70,1542,(r.demo?'SYNTHETIC DEMO • ':'')+'Recorded data only • As of '+r.asOf.slice(0,10),19,'#526e81');
+ return new XMLSerializer().serializeToString(svg);
+}
+$('reportRefresh').onclick=()=>execute(loadReports);
+$('reportYear').onchange=()=>execute(loadReports);
+$('reportBasis').onchange=()=>execute(loadReports);
+$('reportDownload').onclick=()=>execute(async()=>{
+ if(!currentReport)await loadReports();
+ saveDownload(new Blob([reportInfographic(currentReport)],{type:'image/svg+xml;charset=utf-8'}),
+  'PMS-'+currentReport.period.label+'-infographic.svg');
+ status('Data-driven infographic downloaded. No future results were fabricated.');
+});
+$('reportCsv').onclick=()=>execute(async()=>{
+ if(!currentReport)await loadReports();
+ const url='/api/reports/annual.csv?year='+encodeURIComponent($('reportYear').value)+'&basis='+encodeURIComponent($('reportBasis').value);
+ const response=await fetch(url,{headers:{authorization:'Bearer '+token}});
+ if(!response.ok)throw Error('Cannot export the aggregate report');
+ saveDownload(await response.blob(),'PMS-'+currentReport.period.label+'-aggregate.csv');
+});
+$('reportPrint').onclick=()=>window.print();
+
 async function loadOverview(){
  const r=await api('/intelligence/overview');$('overviewMetrics').replaceChildren();
  metric('overviewMetrics','Active employees',r.employees.active);metric('overviewMetrics','Training assigned',r.training.assigned);
