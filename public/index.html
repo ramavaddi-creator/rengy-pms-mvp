@@ -296,6 +296,29 @@ tr:hover td{background:#FBFCFD}
 </div>
 <div class="card verifier-only"><h2>Pending KPI evidence approvals</h2><p>Only managers or authorized administrators can approve changes to actual performance values.</p><div id="kpiApprovals" class="scroll"></div></div>
 <div class="card verifier-only"><h2>Manager review</h2><label>Manager score (1 to 5)</label><input id="mgrScore" type="number" value="3" min="1" max="5"><label>Review notes</label><textarea id="mgrNotes"></textarea><br><br><button id="submitManager">Submit review</button><p><small>Manager review requires an existing employee self-assessment for the chosen cycle.</small></p></div>
+<div class="card" id="reviewMomCard"><h2>Automatically drafted Minutes of Meeting (MoM)</h2>
+<p>Completing a manager appraisal immediately creates a factual review draft. After the actual discussion, confirm decisions, owners and measurable follow-ups.</p>
+<div id="reviewMomState" class="notice">Select a completed performance review.</div>
+<div id="reviewMomContent" aria-live="polite"></div>
+<div id="reviewMomEditor" class="verifier-only hidden">
+<label>What actually happened in the review discussion?</label><textarea id="reviewMomNotes" placeholder="Enter factual discussion notes; no meeting is inferred by the AI"></textarea>
+<label>Agreed decisions (one per line)</label><textarea id="reviewMomDecisions" placeholder="Only decisions explicitly agreed during the meeting"></textarea>
+<button id="reviewMomSave" class="secondary">Save editable draft</button>
+<div class="grid"><div><label>Follow-up task</label><input id="reviewActionTitle" placeholder="Practice the inspection process">
+<label>Success measure</label><input id="reviewActionMeasure" placeholder="Reduce deviations to fewer than 3 per shift"></div>
+<div><label>Target date</label><input id="reviewActionDue" type="date">
+<button id="reviewActionAdd" class="secondary" style="margin-top:16px">Add measurable action</button></div></div>
+<label>Date/time the review meeting actually happened</label><input id="reviewMomHeldAt" type="datetime-local">
+<button id="reviewMomApprove">Confirm real meeting & approve minutes</button>
+</div>
+<div id="reviewMomReceipt" class="employee-only hidden">
+<label>Optional acknowledgment or clarification</label><textarea id="reviewMomResponse" placeholder="Receipt acknowledgment is not agreement with the appraisal"></textarea>
+<button id="reviewMomAcknowledge" class="secondary">Acknowledge receipt</button>
+</div>
+<div id="reviewMomActions" class="scroll"></div>
+<div class="row"><button id="reviewMomDownload" class="secondary" disabled>Download MoM text</button></div>
+<p><small>Automatically drafted from source records—not an audio transcript, not a claim a meeting happened, and not an autonomous employment decision.</small></p>
+</div>
 <div class="card">
 <h2>Quarter-by-quarter performance evidence</h2><p>Compare the same KPI across periods, with verified workplace task outcomes. This measures change, not causation.</p>
 <div class="grid"><div><label>Previous review cycle</label><select id="compareBefore"></select></div><div><label>Current review cycle</label><select id="compareAfter"></select></div></div>
@@ -542,6 +565,110 @@ $('reportCsv').onclick=()=>execute(async()=>{
 });
 $('reportPrint').onclick=()=>window.print();
 
+
+let momCurrent=null;
+function momParagraph(host,title,lines){
+ if(!Array.isArray(lines)||!lines.length)return;
+ const h=document.createElement('h3');h.textContent=title;host.appendChild(h);
+ for(const value of lines){const p=document.createElement('p');p.textContent='• '+String(value);host.appendChild(p);}
+}
+async function loadReviewMom(){
+ const id=isVerifier?perfTarget:employees[0]?.id,cycle=$('perfCycle').value;
+ const state=$('reviewMomState'),out=$('reviewMomContent');
+ out.replaceChildren();$('reviewMomEditor').classList.add('hidden');$('reviewMomReceipt').classList.add('hidden');
+ $('reviewMomActions').replaceChildren();momCurrent=null;$('reviewMomDownload').disabled=true;
+ if(!id||!cycle){state.textContent='Choose an employee and review cycle.';return;}
+ let r;
+ try{r=await api('/review-mom/employee/'+encodeURIComponent(id)+'?cycle='+encodeURIComponent(cycle));}
+ catch(e){
+  if(/no review meeting draft|not available|not found|404/i.test(e.message)){
+   state.textContent='No approved minutes available yet. A MoM draft is created automatically when the manager submits a completed review.';
+   return;
+  }throw e;
+ }
+ momCurrent=r;$('reviewMomDownload').disabled=false;
+ state.textContent=r.status==='draft'?'Automatically drafted — actual meeting not confirmed':
+   r.status==='approved'?'Meeting confirmed — employee receipt pending':'Approved minutes — receipt acknowledged';
+ const g=r.generated||{},scores=g.recordedScores||{};
+ const intro=document.createElement('p');intro.textContent=(g.heading||'Review')+' · '+(g.summary||'');out.appendChild(intro);
+ momParagraph(out,'Recorded scores',['Self '+(scores.self??'not recorded')+' / Manager '+(scores.manager??'not recorded')+' / Final '+(scores.final??'not recorded')]);
+ momParagraph(out,'Achievements supported by recorded KPIs',g.achievements);
+ momParagraph(out,'Topics for improvement discussion',g.improvementAreas);
+ momParagraph(out,'Verified workplace task outcomes',g.trainingOutcomes);
+ momParagraph(out,'Approved source evidence',(g.approvedEvidence||[]).map(e=>e.title+' ('+e.source+')'));
+ momParagraph(out,'Draft discussion prompts — not decisions',g.discussionPrompts);
+ if(r.meetingNotes)momParagraph(out,'Actual discussion notes',[r.meetingNotes]);
+ momParagraph(out,'Agreed decisions',r.decisions);
+ const warning=document.createElement('small');warning.textContent=g.notice||'A generated draft does not prove a meeting was conducted.';out.appendChild(warning);
+ if(isVerifier&&r.status==='draft'){
+  $('reviewMomEditor').classList.remove('hidden');
+  $('reviewMomNotes').value=r.meetingNotes||'';
+  $('reviewMomDecisions').value=(r.decisions||[]).join('\n');
+ }
+ if(!isVerifier&&r.status==='approved')$('reviewMomReceipt').classList.remove('hidden');
+ const current=employees[0]?.id;
+ renderTable('reviewMomActions',['Action','Success measure','Due','Status','Next step'],(r.actions||[]).map(a=>{
+  const box=document.createElement('div');box.className='row';
+  if(a.status==='open'&&a.owner_id===current&&r.status!=='draft'){
+   const input=document.createElement('input');input.placeholder='Measured completion evidence';input.setAttribute('aria-label','Action completion evidence');
+   const btn=document.createElement('button');btn.textContent='Submit result';
+   btn.onclick=()=>execute(async()=>{
+    await api('/review-mom/actions/'+encodeURIComponent(a.id)+'/submit',{method:'POST',data:{evidenceNote:input.value}});
+    await loadReviewMom();status('Work result submitted for independent verification');
+   });box.append(input,btn);
+  }else if(a.status==='submitted'&&isVerifier){
+   const btn=document.createElement('button');btn.className='secondary';btn.textContent='Verify result';
+   btn.onclick=()=>execute(async()=>{
+    await api('/review-mom/actions/'+encodeURIComponent(a.id)+'/verify',{method:'POST',data:{}});
+    await loadReviewMom();status('Action verification recorded');
+   });box.appendChild(btn);
+  }else box.textContent=a.status;
+  return [a.title,a.success_measure,a.due_date?.slice(0,10)||'Not set',a.status,box];
+ }));
+}
+$('reviewMomSave').onclick=()=>execute(async()=>{
+ if(!momCurrent)throw Error('Select a review draft');
+ await api('/review-mom/'+encodeURIComponent(momCurrent.id),{method:'PATCH',data:{
+  meetingNotes:$('reviewMomNotes').value,
+  decisions:$('reviewMomDecisions').value.split('\n').map(x=>x.trim()).filter(Boolean)}});
+ await loadReviewMom();status('Meeting notes draft saved');
+});
+$('reviewActionAdd').onclick=()=>execute(async()=>{
+ if(!momCurrent)throw Error('Select a review draft');
+ await api('/review-mom/'+encodeURIComponent(momCurrent.id)+'/actions',{method:'POST',data:{
+  title:$('reviewActionTitle').value,successMeasure:$('reviewActionMeasure').value,dueDate:$('reviewActionDue').value||null}});
+ $('reviewActionTitle').value='';$('reviewActionMeasure').value='';await loadReviewMom();status('Measurable follow-up added');
+});
+$('reviewMomApprove').onclick=()=>execute(async()=>{
+ if(!momCurrent)throw Error('Select a review draft');
+ const date=$('reviewMomHeldAt').value;if(!date)throw Error('Enter the actual meeting date/time');
+ if(!window.confirm('Confirm a meeting truly occurred and these notes accurately reflect that meeting?'))return;
+ await api('/review-mom/'+encodeURIComponent(momCurrent.id),{method:'PATCH',data:{
+  meetingNotes:$('reviewMomNotes').value,decisions:$('reviewMomDecisions').value.split('\n').map(x=>x.trim()).filter(Boolean)}});
+ await api('/review-mom/'+encodeURIComponent(momCurrent.id)+'/approve',{method:'POST',data:{
+  meetingHeldAt:new Date(date).toISOString(),confirmMeetingHeld:true}});
+ await loadReviewMom();status('Verified meeting notes stored against the review');
+});
+$('reviewMomAcknowledge').onclick=()=>execute(async()=>{
+ if(!momCurrent)throw Error('No approved review minutes');
+ await api('/review-mom/'+encodeURIComponent(momCurrent.id)+'/acknowledge',{method:'POST',
+  data:{response:$('reviewMomResponse').value}});
+ await loadReviewMom();status('Receipt acknowledged. This is not agreement with the appraisal.');
+});
+$('reviewMomDownload').onclick=()=>execute(async()=>{
+ if(!momCurrent)throw Error('No minutes available');
+ const m=momCurrent,g=m.generated||{};
+ const lines=['PMS • REVIEW MINUTES OF MEETING','Cycle: '+m.cycle,'Status: '+m.status,
+ 'Meeting date: '+(m.meetingHeldAt||'NOT CONFIRMED'),'Recorded scores: '+JSON.stringify(g.recordedScores||{}),
+ 'Achievements:',...(g.achievements||[]),'Discussion topics:',...(g.improvementAreas||[]),
+ 'Verified workplace measurements:',...(g.trainingOutcomes||[]),
+ 'Actual discussion:',m.meetingNotes||'Not recorded','Decisions:',...(m.decisions||[]),
+ 'Action items:',...(m.actions||[]).map(x=>x.title+' | '+x.success_measure+' | '+(x.due_date||'')+' | '+x.status),
+ 'Note: An autogenerated draft does not prove a meeting happened. Acknowledgment means receipt, not agreement.'];
+ saveDownload(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}),
+  'PMS-MoM-'+m.cycle.replace(/[^a-z0-9-]/gi,'-')+'.txt');
+});
+
 async function loadOverview(){
  const r=await api('/intelligence/overview');$('overviewMetrics').replaceChildren();
  metric('overviewMetrics','Active employees',r.employees.active);metric('overviewMetrics','Training assigned',r.training.assigned);
@@ -770,7 +897,7 @@ async function loadEvidenceAndGoals(target,cycles){
     if(!window.confirm(description))return;
     await api('/learning-evidence/evidence/'+encodeURIComponent(e.id)+'/review',{method:'POST',
       data:{decision:'approved',updateKpi:willUpdate}});
-    await loadEvidenceAndGoals(target,cycles);status('Evidence reviewed; decision recorded in audit trail');
+    await loadEvidenceAndGoals(target,cycles);await loadReviewMom();status('Evidence reviewed; decision recorded in audit trail');
    });
    const reject=document.createElement('button');reject.className='warn';reject.textContent='Reject';
    reject.onclick=()=>execute(async()=>{
@@ -954,7 +1081,7 @@ $('submitSelf').onclick=()=>execute(async()=>{
 $('submitManager').onclick=()=>execute(async()=>{
  const cycle=$('perfCycle').value;if(!cycle||!perfTarget)throw Error('Choose an employee and cycle');
  await api('/ratings/manager/'+encodeURIComponent(perfTarget),{method:'POST',data:{cycle,managerScore:Number($('mgrScore').value),managerNotes:$('mgrNotes').value}});
- await loadPerformance();status('Manager review saved');
+ await loadPerformance();status('Manager review completed; an evidence-based MoM draft was saved immediately.');
 });
 $('submitCheckin').onclick=()=>execute(async()=>{
  await api('/checkins',{method:'POST',data:{month:$('checkinMonth').value,text:$('checkinText').value}});
